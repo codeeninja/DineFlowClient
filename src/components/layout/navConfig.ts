@@ -35,7 +35,9 @@ export const navItems: NavItem[] = [
   // customers.view/customers.manage grant (owner/manager/cashier/waiter
   // only). See server/src/seeders/20261128150004-seed-customers-permissions.js.
   { label: 'Customers', to: '/dashboard/customers', icon: Users, roles: ['owner', 'manager', 'cashier', 'waiter'] },
-  { label: 'Reports', to: '/dashboard/reports', icon: BarChart3 },
+  // reports.view is seeded to owner/manager only - see
+  // server/src/seeders/20260101000001-seed-roles-and-permissions.js.
+  { label: 'Reports', to: '/dashboard/reports', icon: BarChart3, roles: ['owner', 'manager'] },
   { label: 'Staff', to: '/dashboard/staff', icon: UserCog, roles: ['owner', 'manager'] },
   { label: 'Settings', to: '/dashboard/settings', icon: Settings },
 ]
