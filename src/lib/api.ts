@@ -355,6 +355,11 @@ export const publicOrderApi = {
 // OTP-verified "Invite & Create Group" / "Join a Group Order" flow - see
 // server/src/services/groupOrderService.ts.
 export const groupOrderApi = {
+  // Default, frictionless path - scan and order instantly, no name/phone/OTP.
+  quickJoinOrStart: (qrToken: string, name?: string) =>
+    apiClient.post<VerifyGroupResponse & { isNewSession: boolean }>(`/public/tables/${qrToken}/group/quick`, {
+      name,
+    }),
   startCreateGroup: (qrToken: string, payload: CreateGroupInput) =>
     apiClient.post<StartGroupResponse>(`/public/tables/${qrToken}/group/create`, payload),
   verifyCreateGroup: (qrToken: string, payload: VerifyOtpInput) =>

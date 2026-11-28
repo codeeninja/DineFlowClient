@@ -6,11 +6,11 @@ import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { MenuItemExpandCard } from '@/components/public-order/MenuItemExpandCard'
-import GroupEntryFlow from '@/components/public-order/GroupEntryFlow'
 import GroupRosterBar from '@/components/public-order/GroupRosterBar'
 import {
   clearStoredParticipant,
   readStoredParticipant,
+  useQuickJoinOrStart,
   usePlacePublicOrder,
   usePublicMenu,
   usePublicOrderStatus,
@@ -66,6 +66,18 @@ export default function OrderStubPage() {
   const participantToken = myParticipant ? stored?.participantToken : undefined
 
   useTableSessionLive(myParticipant ? tableInfo?.activeSession?.tableSessionId : undefined, participantToken)
+
+  // Default, frictionless path: as soon as the table resolves and this
+  // device isn't already a verified participant, join/open the session
+  // instantly - no name/phone/OTP needed. A friend at the same table orders
+  // the same way, just by scanning the same QR code on their own phone.
+  const quickJoin = useQuickJoinOrStart(qrToken)
+  useEffect(() => {
+    if (tableInfo && !myParticipant && tableInfo.table.status !== 'out_of_service') {
+      quickJoin.mutate(undefined)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tableInfo, myParticipant])
 
   useEffect(() => {
     // The device's stored token no longer matches anything on the table's
@@ -123,13 +135,30 @@ export default function OrderStubPage() {
     )
   }
 
-  // This device hasn't completed OTP verification for the table's CURRENT
-  // group order yet - show "start a group" / "table's occupied, join"
-  // instead of the menu.
+  // This device isn't seated at the table yet. By default this resolves
+  // itself instantly via quickJoin above with no UI at all - the only time
+  // we actually show a screen here is if that failed for some reason (rare -
+  // e.g. a race the backend rejected) and needs a manual retry.
   if (!myParticipant) {
+    if (quickJoin.isError) {
+      return (
+        <PublicShell restaurantName={tableInfo.restaurant.name} tableNumber={tableInfo.table.tableNumber}>
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">Couldn't start your order</CardTitle>
+              <CardDescription>Something went wrong. Please try again.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <Button onClick={() => quickJoin.mutate(undefined)}>Try again</Button>
+            </CardContent>
+          </Card>
+        </PublicShell>
+      )
+    }
+
     return (
       <PublicShell restaurantName={tableInfo.restaurant.name} tableNumber={tableInfo.table.tableNumber}>
-        <GroupEntryFlow qrToken={qrToken} activeSession={tableInfo.activeSession} />
+        <Skeleton className="h-24 w-full" />
       </PublicShell>
     )
   }

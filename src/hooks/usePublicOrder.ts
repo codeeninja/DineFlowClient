@@ -76,8 +76,32 @@ export function usePublicMenu(slugOrId: string | undefined) {
 }
 
 // ---------------------------------------------------------------------------
+// Quick order: the DEFAULT path - scan and order instantly, no name/phone/
+// OTP. "Invite & Create Group" below is an OPTIONAL upgrade, not a gate.
+// ---------------------------------------------------------------------------
+
+export function useQuickJoinOrStart(qrToken: string | undefined) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (name?: string) => groupOrderApi.quickJoinOrStart(qrToken!, name).then((res) => res.data),
+    onSuccess: (data) => {
+      if (!qrToken) return
+      writeStoredParticipant(qrToken, {
+        tableSessionId: data.tableSessionId,
+        participantToken: data.participantToken,
+        groupCode: data.groupCode,
+        ...data.participant,
+      })
+      queryClient.invalidateQueries({ queryKey: ['public-table', qrToken] })
+    },
+  })
+}
+
+// ---------------------------------------------------------------------------
 // Group creation / joining (OTP-verified "Invite & Create Group" / "Join a
-// Group Order" flow)
+// Group Order" flow) - an OPTIONAL upgrade reachable from within the
+// ordering screen (e.g. "Invite others to this table"), for a party that
+// wants to formally add other phones under verified names.
 // ---------------------------------------------------------------------------
 
 export function useStartCreateGroup(qrToken: string | undefined) {

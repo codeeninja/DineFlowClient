@@ -70,6 +70,9 @@ export default function GroupRosterBar({ qrToken, participantToken, groupCode, m
             {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
             Group code: <span className="font-mono font-semibold tracking-widest text-foreground">{groupCode}</span>
           </button>
+          <p className="text-xs text-muted-foreground">
+            Anyone else at this table can order too - just have them scan the same QR code on their own phone.
+          </p>
         </div>
       )}
     </div>
