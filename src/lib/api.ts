@@ -18,6 +18,14 @@ import type {
   TableSession,
   TableStatus,
 } from '@/types/tables'
+import type {
+  CreateOrderInput,
+  CreatePublicOrderInput,
+  ItemKitchenStatus,
+  Order,
+  OrderStatus,
+  PublicTableInfo,
+} from '@/types/orders'
 
 export const apiClient = axios.create({
   baseURL: '/api',
@@ -267,4 +275,34 @@ export const reservationApi = {
       `/restaurants/${restaurantId}/reservations/${reservationId}/seat`,
       { tableId },
     ),
+}
+
+// ---------------------------------------------------------------------------
+// Orders & Kitchen Display System
+// ---------------------------------------------------------------------------
+
+export const orderApi = {
+  list: (restaurantId: string, status?: OrderStatus) =>
+    apiClient.get<{ orders: Order[] }>(`/restaurants/${restaurantId}/orders`, { params: status ? { status } : {} }),
+  get: (restaurantId: string, orderId: string) =>
+    apiClient.get<{ order: Order }>(`/restaurants/${restaurantId}/orders/${orderId}`),
+  create: (restaurantId: string, payload: CreateOrderInput) =>
+    apiClient.post<{ order: Order }>(`/restaurants/${restaurantId}/orders`, payload),
+  updateStatus: (restaurantId: string, orderId: string, status: OrderStatus, cancelReason?: string) =>
+    apiClient.patch<{ order: Order }>(`/restaurants/${restaurantId}/orders/${orderId}/status`, {
+      status,
+      cancelReason,
+    }),
+  updateItemKitchenStatus: (restaurantId: string, orderId: string, itemId: string, kitchenStatus: ItemKitchenStatus) =>
+    apiClient.patch<{ item: Order['items'][number] }>(
+      `/restaurants/${restaurantId}/orders/${orderId}/items/${itemId}/kitchen-status`,
+      { kitchenStatus },
+    ),
+}
+
+export const publicOrderApi = {
+  getTableInfo: (qrToken: string) => apiClient.get<PublicTableInfo>(`/public/tables/${qrToken}`),
+  createOrder: (qrToken: string, payload: CreatePublicOrderInput) =>
+    apiClient.post<{ order: Order }>(`/public/tables/${qrToken}/orders`, payload),
+  getOrder: (orderId: string) => apiClient.get<{ order: Order }>(`/public/orders/${orderId}`),
 }
