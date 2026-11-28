@@ -26,6 +26,16 @@ import type {
   OrderStatus,
   PublicTableInfo,
 } from '@/types/orders'
+import type {
+  CreateCustomerInput,
+  CreateFeedbackInput,
+  Customer,
+  CustomerFeedback,
+  CustomerListResponse,
+  CustomerOrdersResponse,
+  CustomerProfileResponse,
+  UpdateCustomerInput,
+} from '@/types/customers'
 
 export const apiClient = axios.create({
   baseURL: '/api',
@@ -305,4 +315,28 @@ export const publicOrderApi = {
   createOrder: (qrToken: string, payload: CreatePublicOrderInput) =>
     apiClient.post<{ order: Order }>(`/public/tables/${qrToken}/orders`, payload),
   getOrder: (orderId: string) => apiClient.get<{ order: Order }>(`/public/orders/${orderId}`),
+}
+
+// ---------------------------------------------------------------------------
+// Customer CRM
+// ---------------------------------------------------------------------------
+
+export const customerApi = {
+  search: (restaurantId: string, params: { q?: string; page?: number; pageSize?: number } = {}) =>
+    apiClient.get<CustomerListResponse>(`/restaurants/${restaurantId}/customers`, { params }),
+  getProfile: (restaurantId: string, customerId: string) =>
+    apiClient.get<CustomerProfileResponse>(`/restaurants/${restaurantId}/customers/${customerId}`),
+  create: (restaurantId: string, payload: CreateCustomerInput) =>
+    apiClient.post<{ customer: Customer }>(`/restaurants/${restaurantId}/customers`, payload),
+  update: (restaurantId: string, customerId: string, payload: UpdateCustomerInput) =>
+    apiClient.patch<{ customer: Customer }>(`/restaurants/${restaurantId}/customers/${customerId}`, payload),
+  listOrders: (restaurantId: string, customerId: string, params: { page?: number; pageSize?: number } = {}) =>
+    apiClient.get<CustomerOrdersResponse>(`/restaurants/${restaurantId}/customers/${customerId}/orders`, { params }),
+  listFeedback: (restaurantId: string, customerId: string) =>
+    apiClient.get<{ feedback: CustomerFeedback[] }>(`/restaurants/${restaurantId}/customers/${customerId}/feedback`),
+  createFeedback: (restaurantId: string, customerId: string, payload: CreateFeedbackInput) =>
+    apiClient.post<{ feedback: CustomerFeedback }>(
+      `/restaurants/${restaurantId}/customers/${customerId}/feedback`,
+      payload,
+    ),
 }

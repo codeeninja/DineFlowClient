@@ -31,7 +31,10 @@ export const navItems: NavItem[] = [
   { label: 'Kitchen', to: '/dashboard/kitchen', icon: ChefHat },
   { label: 'Billing', to: '/dashboard/billing', icon: Receipt },
   { label: 'Inventory', to: '/dashboard/inventory', icon: Boxes },
-  { label: 'Customers', to: '/dashboard/customers', icon: Users },
+  // kitchen_staff deliberately excluded - mirrors the backend's
+  // customers.view/customers.manage grant (owner/manager/cashier/waiter
+  // only). See server/src/seeders/20261128150004-seed-customers-permissions.js.
+  { label: 'Customers', to: '/dashboard/customers', icon: Users, roles: ['owner', 'manager', 'cashier', 'waiter'] },
   { label: 'Reports', to: '/dashboard/reports', icon: BarChart3 },
   { label: 'Staff', to: '/dashboard/staff', icon: UserCog, roles: ['owner', 'manager'] },
   { label: 'Settings', to: '/dashboard/settings', icon: Settings },
