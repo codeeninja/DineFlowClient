@@ -1,0 +1,77 @@
+import { useState } from 'react'
+import { Check, ChevronDown, Copy, Crown, Users } from 'lucide-react'
+import { Badge } from '@/components/ui/badge'
+import { useParticipantRoster } from '@/hooks/usePublicOrder'
+import { cn } from '@/lib/utils'
+
+interface GroupRosterBarProps {
+  qrToken: string
+  participantToken: string
+  groupCode: string
+  myParticipantId: string
+}
+
+/**
+ * "X people at this table" live indicator - expands to show everyone's NAME
+ * (never phone numbers, per spec) and who's the group owner. Refetches
+ * automatically whenever `session:participantJoined` fires (see
+ * useTableSessionLive in usePublicOrder.ts, wired up by the parent page).
+ */
+export default function GroupRosterBar({ qrToken, participantToken, groupCode, myParticipantId }: GroupRosterBarProps) {
+  const [expanded, setExpanded] = useState(false)
+  const [copied, setCopied] = useState(false)
+  const roster = useParticipantRoster(qrToken, participantToken)
+  const participants = roster.data?.participants ?? []
+
+  async function handleCopyCode() {
+    try {
+      await navigator.clipboard.writeText(groupCode)
+      setCopied(true)
+      setTimeout(() => setCopied(false), 1500)
+    } catch {
+      // clipboard API unavailable - silently ignore, the code is still on screen
+    }
+  }
+
+  return (
+    <div className="rounded-xl border border-border bg-card shadow-sm">
+      <button
+        type="button"
+        onClick={() => setExpanded((e) => !e)}
+        className="flex w-full items-center justify-between gap-2 px-3 py-2.5"
+      >
+        <div className="flex items-center gap-2">
+          <div className="flex h-8 w-8 items-center justify-center rounded-full bg-primary/10 text-primary">
+            <Users className="h-4 w-4" />
+          </div>
+          <span className="text-sm font-medium">
+            {participants.length || 1} {participants.length === 1 ? 'person' : 'people'} at this table
+          </span>
+        </div>
+        <ChevronDown className={cn('h-4 w-4 text-muted-foreground transition-transform', expanded && 'rotate-180')} />
+      </button>
+
+      {expanded && (
+        <div className="space-y-3 border-t border-border/60 px-3 pb-3 pt-2.5">
+          <div className="flex flex-wrap gap-1.5">
+            {participants.map((p) => (
+              <Badge key={p.id} variant={p.id === myParticipantId ? 'default' : 'outline'} className="gap-1">
+                {p.isGroupOwner && <Crown className="h-3 w-3" />}
+                {p.name}
+                {p.id === myParticipantId && ' (you)'}
+              </Badge>
+            ))}
+          </div>
+          <button
+            type="button"
+            onClick={handleCopyCode}
+            className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground"
+          >
+            {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+            Group code: <span className="font-mono font-semibold tracking-widest text-foreground">{groupCode}</span>
+          </button>
+        </div>
+      )}
+    </div>
+  )
+}

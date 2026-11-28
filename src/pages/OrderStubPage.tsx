@@ -2,13 +2,21 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { CheckCircle2, Clock, QrCode, ShoppingCart, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { MenuItemExpandCard } from '@/components/public-order/MenuItemExpandCard'
-import { usePlacePublicOrder, usePublicMenu, usePublicOrderStatus, usePublicTableInfo } from '@/hooks/usePublicOrder'
+import GroupEntryFlow from '@/components/public-order/GroupEntryFlow'
+import GroupRosterBar from '@/components/public-order/GroupRosterBar'
+import {
+  clearStoredParticipant,
+  readStoredParticipant,
+  usePlacePublicOrder,
+  usePublicMenu,
+  usePublicOrderStatus,
+  usePublicTableInfo,
+  useTableSessionLive,
+} from '@/hooks/usePublicOrder'
 import { useCartStore, cartItemCount, cartLineTotal, cartTotal } from '@/store/cartStore'
 import type { OrderStatus } from '@/types/orders'
 
@@ -28,9 +36,13 @@ function orderIdStorageKey(qrToken: string) {
 
 /**
  * The full customer-facing QR-ordering flow (`/order/:qrToken`), fully
- * public/unauthenticated: resolve the table -> browse the public menu ->
- * build a cart -> review + place the order -> watch its status live. See
- * server/src/services/publicOrderService.ts for the backend side of this.
+ * public/unauthenticated: resolve the table -> verify this device as a
+ * group-order participant (OTP "Invite & Create Group" / "Join a Group
+ * Order" flow, see GroupEntryFlow) -> browse the public menu -> build a cart
+ * -> review + place the order (attributed to this participant) -> watch its
+ * status live, alongside every other participant at the table. See
+ * server/src/services/{publicOrderService,groupOrderService}.ts for the
+ * backend side of this.
  */
 export default function OrderStubPage() {
   const { qrToken } = useParams<{ qrToken: string }>()
@@ -38,8 +50,6 @@ export default function OrderStubPage() {
   const [placedOrderId, setPlacedOrderId] = useState<string | undefined>(
     qrToken ? sessionStorage.getItem(orderIdStorageKey(qrToken)) ?? undefined : undefined,
   )
-  const [customerName, setCustomerName] = useState('')
-  const [customerPhone, setCustomerPhone] = useState('')
   const idempotencyKeyRef = useRef<string>(crypto.randomUUID())
 
   const lines = useCartStore((s) => s.lines)
@@ -50,6 +60,23 @@ export default function OrderStubPage() {
   const { data: menu, isLoading: menuLoading } = usePublicMenu(tableInfo?.restaurant.id)
   const placeOrder = usePlacePublicOrder(qrToken)
   const orderStatus = usePublicOrderStatus(placedOrderId)
+
+  const stored = qrToken ? readStoredParticipant(qrToken) : null
+  const myParticipant = tableInfo?.yourParticipant ?? null
+  const participantToken = myParticipant ? stored?.participantToken : undefined
+
+  useTableSessionLive(myParticipant ? tableInfo?.activeSession?.tableSessionId : undefined, participantToken)
+
+  useEffect(() => {
+    // The device's stored token no longer matches anything on the table's
+    // CURRENT session (it closed and a new one opened, or it was never
+    // valid) - drop it so the next render falls through to the create/join
+    // UI instead of silently retrying a dead token forever.
+    if (qrToken && stored && tableInfo && !tableInfo.yourParticipant) {
+      clearStoredParticipant(qrToken)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [qrToken, tableInfo])
 
   useEffect(() => {
     if (placedOrderId) setStep('status')
@@ -96,95 +123,121 @@ export default function OrderStubPage() {
     )
   }
 
+  // This device hasn't completed OTP verification for the table's CURRENT
+  // group order yet - show "start a group" / "table's occupied, join"
+  // instead of the menu.
+  if (!myParticipant) {
+    return (
+      <PublicShell restaurantName={tableInfo.restaurant.name} tableNumber={tableInfo.table.tableNumber}>
+        <GroupEntryFlow qrToken={qrToken} activeSession={tableInfo.activeSession} />
+      </PublicShell>
+    )
+  }
+
+  const tableSessionId = tableInfo.activeSession?.tableSessionId
+
   if (step === 'status' && placedOrderId) {
     const order = orderStatus.data
     return (
-      <PublicShell restaurantName={tableInfo.restaurant.name}>
-        {orderStatus.isLoading && !order ? (
-          <Skeleton className="h-64 w-full" />
-        ) : order ? (
-          <div className="space-y-4">
-            <Card>
-              <CardHeader>
-                <div className="flex items-center justify-between">
-                  <CardTitle className="font-mono text-lg">{order.orderNumber}</CardTitle>
-                  <Badge variant={order.status === 'cancelled' ? 'destructive' : 'accent'}>{order.status}</Badge>
-                </div>
-                <CardDescription>Table {tableInfo.table.tableNumber}</CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-3">
-                {order.status === 'cancelled' ? (
-                  <p className="text-sm text-destructive">
-                    This order was cancelled{order.cancelReason ? `: ${order.cancelReason}` : '.'}
-                  </p>
-                ) : (
-                  <div className="flex flex-wrap gap-2">
-                    {STATUS_STEPS.map((s, i) => {
-                      const currentIndex = STATUS_STEPS.findIndex((x) => x.status === order.status)
-                      const reached = currentIndex >= 0 && i <= currentIndex
-                      return (
-                        <Badge key={s.status} variant={reached ? 'default' : 'outline'} className="gap-1">
-                          {reached && <CheckCircle2 className="h-3 w-3" />}
-                          {s.label}
-                        </Badge>
-                      )
-                    })}
+      <PublicShell restaurantName={tableInfo.restaurant.name} tableNumber={tableInfo.table.tableNumber}>
+        <div className="space-y-4">
+          {tableSessionId && participantToken && (
+            <GroupRosterBar
+              qrToken={qrToken}
+              participantToken={participantToken}
+              groupCode={stored?.groupCode ?? ''}
+              myParticipantId={myParticipant.id}
+            />
+          )}
+
+          {orderStatus.isLoading && !order ? (
+            <Skeleton className="h-64 w-full" />
+          ) : order ? (
+            <>
+              <Card>
+                <CardHeader>
+                  <div className="flex items-center justify-between">
+                    <CardTitle className="font-mono text-lg">{order.orderNumber}</CardTitle>
+                    <Badge variant={order.status === 'cancelled' ? 'destructive' : 'accent'}>{order.status}</Badge>
                   </div>
-                )}
-
-                <div className="space-y-1.5 border-t border-border/60 pt-3 text-sm">
-                  {order.items.map((item) => (
-                    <div key={item.id} className="flex justify-between">
-                      <span>
-                        {item.quantity}x {item.itemNameSnapshot}
-                        {item.variantNameSnapshot ? ` (${item.variantNameSnapshot})` : ''}
-                      </span>
-                      <span>₹{item.lineTotal.toFixed(2)}</span>
+                  <CardDescription>
+                    Table {tableInfo.table.tableNumber}
+                    {order.participantName ? ` · Ordered by ${order.participantName}` : ''}
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-3">
+                  {order.status === 'cancelled' ? (
+                    <p className="text-sm text-destructive">
+                      This order was cancelled{order.cancelReason ? `: ${order.cancelReason}` : '.'}
+                    </p>
+                  ) : (
+                    <div className="flex flex-wrap gap-2">
+                      {STATUS_STEPS.map((s, i) => {
+                        const currentIndex = STATUS_STEPS.findIndex((x) => x.status === order.status)
+                        const reached = currentIndex >= 0 && i <= currentIndex
+                        return (
+                          <Badge key={s.status} variant={reached ? 'default' : 'outline'} className="gap-1">
+                            {reached && <CheckCircle2 className="h-3 w-3" />}
+                            {s.label}
+                          </Badge>
+                        )
+                      })}
                     </div>
-                  ))}
-                </div>
-                <div className="flex justify-between border-t border-border/60 pt-2 text-sm">
-                  <span>Subtotal</span>
-                  <span>₹{order.subtotal.toFixed(2)}</span>
-                </div>
-                <div className="flex justify-between text-sm">
-                  <span>Tax</span>
-                  <span>₹{order.taxAmount.toFixed(2)}</span>
-                </div>
-                <div className="flex justify-between text-base font-semibold">
-                  <span>Total</span>
-                  <span>₹{order.totalAmount.toFixed(2)}</span>
-                </div>
-              </CardContent>
-            </Card>
+                  )}
 
-            {(order.status === 'served' || order.status === 'completed' || order.status === 'cancelled') && (
+                  <div className="space-y-1.5 border-t border-border/60 pt-3 text-sm">
+                    {order.items.map((item) => (
+                      <div key={item.id} className="flex justify-between">
+                        <span>
+                          {item.quantity}x {item.itemNameSnapshot}
+                          {item.variantNameSnapshot ? ` (${item.variantNameSnapshot})` : ''}
+                        </span>
+                        <span>₹{item.lineTotal.toFixed(2)}</span>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="flex justify-between border-t border-border/60 pt-2 text-sm">
+                    <span>Subtotal</span>
+                    <span>₹{order.subtotal.toFixed(2)}</span>
+                  </div>
+                  <div className="flex justify-between text-sm">
+                    <span>Tax</span>
+                    <span>₹{order.taxAmount.toFixed(2)}</span>
+                  </div>
+                  <div className="flex justify-between text-base font-semibold">
+                    <span>Total</span>
+                    <span>₹{order.totalAmount.toFixed(2)}</span>
+                  </div>
+                </CardContent>
+              </Card>
+
               <Button
                 variant="outline"
                 className="w-full"
                 onClick={() => {
-                  sessionStorage.removeItem(orderIdStorageKey(qrToken))
-                  setPlacedOrderId(undefined)
                   idempotencyKeyRef.current = crypto.randomUUID()
                   setStep('menu')
                 }}
               >
-                Start a new order
+                Add more items to this table's order
               </Button>
-            )}
-          </div>
-        ) : (
-          <p className="text-sm text-muted-foreground">Could not load this order.</p>
-        )}
+            </>
+          ) : (
+            <p className="text-sm text-muted-foreground">Could not load this order.</p>
+          )}
+        </div>
       </PublicShell>
     )
   }
 
   if (step === 'review') {
     return (
-      <PublicShell restaurantName={tableInfo.restaurant.name}>
+      <PublicShell restaurantName={tableInfo.restaurant.name} tableNumber={tableInfo.table.tableNumber}>
         <div className="space-y-4">
           <h2 className="text-lg font-semibold">Review your order</h2>
+          <p className="text-sm text-muted-foreground">
+            Ordering as <span className="font-medium text-foreground">{myParticipant.name}</span>
+          </p>
           {lines.length === 0 ? (
             <p className="text-sm text-muted-foreground">Your cart is empty.</p>
           ) : (
@@ -214,17 +267,6 @@ export default function OrderStubPage() {
             </div>
           )}
 
-          <div className="space-y-2">
-            <Label>Your name (optional)</Label>
-            <Input value={customerName} onChange={(e) => setCustomerName(e.target.value)} placeholder="e.g. Asha" />
-            <Label>Phone number (optional)</Label>
-            <Input
-              value={customerPhone}
-              onChange={(e) => setCustomerPhone(e.target.value)}
-              placeholder="For order updates"
-            />
-          </div>
-
           <div className="flex justify-between text-base font-semibold">
             <span>Est. total</span>
             <span>₹{total.toFixed(2)} (tax calculated at checkout)</span>
@@ -240,12 +282,12 @@ export default function OrderStubPage() {
             </Button>
             <Button
               className="flex-1"
-              disabled={lines.length === 0 || placeOrder.isPending}
+              disabled={lines.length === 0 || placeOrder.isPending || !participantToken}
               onClick={() => {
+                if (!participantToken) return
                 placeOrder.mutate(
                   {
-                    customerName: customerName || undefined,
-                    customerPhone: customerPhone || undefined,
+                    participantToken,
                     items: lines.map((l) => ({
                       menuItemId: l.menuItemId,
                       variantId: l.variantId,
@@ -276,33 +318,44 @@ export default function OrderStubPage() {
   // step === 'menu'
   return (
     <PublicShell restaurantName={tableInfo.restaurant.name} tableNumber={tableInfo.table.tableNumber}>
-      {menuLoading ? (
-        <div className="space-y-3">
-          <Skeleton className="h-20 w-full" />
-          <Skeleton className="h-20 w-full" />
-          <Skeleton className="h-20 w-full" />
-        </div>
-      ) : (
-        <div className="space-y-6 pb-24">
-          {(menu?.categories ?? []).map((category) => (
-            <div key={category.id} className="space-y-2">
-              <h2 className="text-lg font-semibold">{category.name}</h2>
-              {category.description && <p className="text-sm text-muted-foreground">{category.description}</p>}
-              <div className="space-y-2">
-                {category.items.map((item) => (
-                  <MenuItemExpandCard key={item.id} item={item} />
-                ))}
-                {category.items.length === 0 && (
-                  <p className="text-sm text-muted-foreground">Nothing available in this category right now.</p>
-                )}
+      <div className="space-y-4 pb-24">
+        {tableSessionId && participantToken && (
+          <GroupRosterBar
+            qrToken={qrToken}
+            participantToken={participantToken}
+            groupCode={stored?.groupCode ?? ''}
+            myParticipantId={myParticipant.id}
+          />
+        )}
+
+        {menuLoading ? (
+          <div className="space-y-3">
+            <Skeleton className="h-20 w-full" />
+            <Skeleton className="h-20 w-full" />
+            <Skeleton className="h-20 w-full" />
+          </div>
+        ) : (
+          <div className="space-y-6">
+            {(menu?.categories ?? []).map((category) => (
+              <div key={category.id} className="space-y-2">
+                <h2 className="text-lg font-semibold">{category.name}</h2>
+                {category.description && <p className="text-sm text-muted-foreground">{category.description}</p>}
+                <div className="space-y-2">
+                  {category.items.map((item) => (
+                    <MenuItemExpandCard key={item.id} item={item} />
+                  ))}
+                  {category.items.length === 0 && (
+                    <p className="text-sm text-muted-foreground">Nothing available in this category right now.</p>
+                  )}
+                </div>
               </div>
-            </div>
-          ))}
-          {(menu?.categories ?? []).length === 0 && (
-            <p className="text-sm text-muted-foreground">This restaurant hasn't published its menu yet.</p>
-          )}
-        </div>
-      )}
+            ))}
+            {(menu?.categories ?? []).length === 0 && (
+              <p className="text-sm text-muted-foreground">This restaurant hasn't published its menu yet.</p>
+            )}
+          </div>
+        )}
+      </div>
 
       {lines.length > 0 && (
         <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background p-4 shadow-lg">

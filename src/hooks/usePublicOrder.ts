@@ -1,13 +1,67 @@
 import { useEffect } from 'react'
-import { useMutation, useQuery } from '@tanstack/react-query'
-import { publicOrderApi, publicMenuApi } from '@/lib/api'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { publicOrderApi, publicMenuApi, groupOrderApi } from '@/lib/api'
 import { getPublicSocket } from '@/lib/socket'
-import type { CreatePublicOrderInput } from '@/types/orders'
+import type {
+  CreateGroupInput,
+  CreatePublicOrderInput,
+  GroupParticipant,
+  JoinGroupInput,
+  VerifyOtpInput,
+} from '@/types/orders'
+
+// ---------------------------------------------------------------------------
+// Per-device participant storage (replaces the old single per-session
+// `guestToken`): keyed by qrToken, holding the CURRENT session's id alongside
+// the token - so if the table's session closes and a new one opens, the
+// stored entry simply stops matching (`tableSessionId` won't equal the new
+// session's id) and the device naturally falls back to the create/join UI
+// instead of silently reusing a stale token. See
+// server/src/services/groupOrderService.ts for the backend side.
+// ---------------------------------------------------------------------------
+
+export interface StoredParticipant extends GroupParticipant {
+  tableSessionId: string
+  participantToken: string
+  groupCode: string
+}
+
+function participantStorageKey(qrToken: string): string {
+  return `dineflow:participant:${qrToken}`
+}
+
+export function readStoredParticipant(qrToken: string): StoredParticipant | null {
+  try {
+    const raw = localStorage.getItem(participantStorageKey(qrToken))
+    if (!raw) return null
+    return JSON.parse(raw) as StoredParticipant
+  } catch {
+    return null
+  }
+}
+
+export function writeStoredParticipant(qrToken: string, value: StoredParticipant): void {
+  try {
+    localStorage.setItem(participantStorageKey(qrToken), JSON.stringify(value))
+  } catch {
+    // Best-effort only (private browsing / storage disabled) - the device
+    // just won't resume automatically next visit, it'll show create/join UI.
+  }
+}
+
+export function clearStoredParticipant(qrToken: string): void {
+  try {
+    localStorage.removeItem(participantStorageKey(qrToken))
+  } catch {
+    // ignore
+  }
+}
 
 export function usePublicTableInfo(qrToken: string | undefined) {
+  const stored = qrToken ? readStoredParticipant(qrToken) : null
   return useQuery({
-    queryKey: ['public-table', qrToken],
-    queryFn: () => publicOrderApi.getTableInfo(qrToken!).then((res) => res.data),
+    queryKey: ['public-table', qrToken, stored?.participantToken],
+    queryFn: () => publicOrderApi.getTableInfo(qrToken!, stored?.participantToken).then((res) => res.data),
     enabled: !!qrToken,
     retry: false,
   })
@@ -21,32 +75,113 @@ export function usePublicMenu(slugOrId: string | undefined) {
   })
 }
 
-function guestTokenStorageKey(qrToken: string) {
-  return `dineflow:guestToken:${qrToken}`
+// ---------------------------------------------------------------------------
+// Group creation / joining (OTP-verified "Invite & Create Group" / "Join a
+// Group Order" flow)
+// ---------------------------------------------------------------------------
+
+export function useStartCreateGroup(qrToken: string | undefined) {
+  return useMutation({
+    mutationFn: (input: CreateGroupInput) => groupOrderApi.startCreateGroup(qrToken!, input).then((res) => res.data),
+  })
+}
+
+export function useVerifyCreateGroup(qrToken: string | undefined) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (input: VerifyOtpInput) => groupOrderApi.verifyCreateGroup(qrToken!, input).then((res) => res.data),
+    onSuccess: (data) => {
+      if (!qrToken) return
+      writeStoredParticipant(qrToken, {
+        tableSessionId: data.tableSessionId,
+        participantToken: data.participantToken,
+        groupCode: data.groupCode,
+        ...data.participant,
+      })
+      queryClient.invalidateQueries({ queryKey: ['public-table', qrToken] })
+    },
+  })
+}
+
+export function useStartJoinGroup(qrToken: string | undefined) {
+  return useMutation({
+    mutationFn: (input: JoinGroupInput) => groupOrderApi.startJoinGroup(qrToken!, input).then((res) => res.data),
+  })
+}
+
+export function useVerifyJoinGroup(qrToken: string | undefined) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (input: VerifyOtpInput) => groupOrderApi.verifyJoinGroup(qrToken!, input).then((res) => res.data),
+    onSuccess: (data) => {
+      if (!qrToken) return
+      writeStoredParticipant(qrToken, {
+        tableSessionId: data.tableSessionId,
+        participantToken: data.participantToken,
+        groupCode: data.groupCode,
+        ...data.participant,
+      })
+      queryClient.invalidateQueries({ queryKey: ['public-table', qrToken] })
+    },
+  })
 }
 
 /**
- * If this table already has an active order in progress, the server rejects
- * a request that doesn't present the guestToken it handed back when that
- * session was opened - this is what stops a different device (someone else
- * scanning or photographing the same table's QR code) from ordering onto a
- * table that isn't theirs. Persisted in localStorage (survives closing the
- * tab, unlike sessionStorage) so the same device/customer can keep ordering
- * more rounds through their own meal. See server/src/services/publicOrderService.ts.
+ * Live "X people at this table" roster (names only, never phone numbers) -
+ * refetched on-demand and whenever `session:participantJoined` fires over
+ * the socket (see `useTableSessionLive` below).
+ */
+export function useParticipantRoster(qrToken: string | undefined, participantToken: string | undefined) {
+  return useQuery({
+    queryKey: ['public-group-roster', qrToken, participantToken],
+    queryFn: () => groupOrderApi.getParticipants(qrToken!, participantToken!).then((res) => res.data),
+    enabled: !!qrToken && !!participantToken,
+  })
+}
+
+/**
+ * Joins this table session's shared real-time room (see
+ * server/src/realtime/socket.ts's `session:subscribe`) and invalidates the
+ * roster + table-info queries whenever another participant joins or any
+ * participant adds an order - every device at the table sees the shared
+ * cart/bill update live.
+ */
+export function useTableSessionLive(tableSessionId: string | undefined, participantToken: string | undefined) {
+  const queryClient = useQueryClient()
+
+  useEffect(() => {
+    if (!tableSessionId || !participantToken) return undefined
+    const socket = getPublicSocket()
+    socket.emit('session:subscribe', { tableSessionId, participantToken })
+
+    const onParticipantJoined = () => {
+      queryClient.invalidateQueries({ queryKey: ['public-group-roster'] })
+      queryClient.invalidateQueries({ queryKey: ['public-table'] })
+    }
+    const onOrderAdded = () => {
+      queryClient.invalidateQueries({ queryKey: ['public-group-orders', tableSessionId] })
+    }
+
+    socket.on('session:participantJoined', onParticipantJoined)
+    socket.on('session:orderAdded', onOrderAdded)
+
+    return () => {
+      socket.off('session:participantJoined', onParticipantJoined)
+      socket.off('session:orderAdded', onOrderAdded)
+    }
+  }, [tableSessionId, participantToken, queryClient])
+}
+
+/**
+ * Places an order on behalf of the verified participant identified by
+ * `participantToken` - required (not optional) since the server now
+ * attributes every dine-in order to a real, OTP-verified person instead of a
+ * single per-session device token. See publicOrderService.ts.
  */
 export function usePlacePublicOrder(qrToken: string | undefined) {
   return useMutation({
-    mutationFn: (payload: CreatePublicOrderInput) => {
-      const storedGuestToken = qrToken ? localStorage.getItem(guestTokenStorageKey(qrToken)) : null
-      return publicOrderApi
-        .createOrder(qrToken!, { ...payload, guestToken: storedGuestToken ?? undefined })
-        .then((res) => {
-          if (qrToken && res.data.guestToken) {
-            localStorage.setItem(guestTokenStorageKey(qrToken), res.data.guestToken)
-          }
-          return res.data.order
-        })
-    },
+    mutationFn: (payload: CreatePublicOrderInput) =>
+      publicOrderApi.createOrder(qrToken!, payload).then((res) => res.data.order),
   })
 }
 

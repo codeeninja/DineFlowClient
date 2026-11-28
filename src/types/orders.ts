@@ -54,6 +54,8 @@ export interface Order {
   idempotencyKey: string | null
   createdByUserId: string | null
   cancelReason: string | null
+  participantId: string | null
+  participantName: string | null
   items: OrderItem[]
   createdAt: string
   updatedAt: string
@@ -81,15 +83,63 @@ export interface CreateOrderInput {
 }
 
 export interface CreatePublicOrderInput {
-  customerName?: string | null
-  customerPhone?: string | null
   items: CreateOrderItemInput[]
   idempotencyKey?: string
-  /** Proves this device opened (or already owns) this table's active session. */
-  guestToken?: string
+  /** Proves this device completed OTP verification for this table's current group order. */
+  participantToken: string
+}
+
+export interface GroupParticipant {
+  id: string
+  name: string
+  isGroupOwner: boolean
+}
+
+export interface ActiveSessionSummary {
+  tableSessionId: string
+  /** Non-PII count only - never other participants' names/phones here. */
+  participantCount: number
 }
 
 export interface PublicTableInfo {
   restaurant: { id: string; name: string; slug: string }
   table: { id: string; tableNumber: string; status: string }
+  activeSession: ActiveSessionSummary | null
+  /** This device's own participant info, if its stored participantToken matches a verified participant of the CURRENT session. */
+  yourParticipant: GroupParticipant | null
+}
+
+export interface StartGroupResponse {
+  otpRequestId: string
+  expiresInSeconds: number
+  resendCooldownSeconds: number
+}
+
+export interface VerifyGroupResponse {
+  tableSessionId: string
+  groupCode: string
+  participantToken: string
+  participant: GroupParticipant
+}
+
+export interface CreateGroupInput {
+  name: string
+  phone: string
+}
+
+export interface JoinGroupInput {
+  name: string
+  phone: string
+  groupCode?: string
+}
+
+export interface VerifyOtpInput {
+  otpRequestId: string
+  code: string
+}
+
+export interface ParticipantRosterResponse {
+  tableSessionId: string
+  groupCode: string
+  participants: GroupParticipant[]
 }

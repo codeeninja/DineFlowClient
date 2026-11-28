@@ -19,12 +19,18 @@ import type {
   TableStatus,
 } from '@/types/tables'
 import type {
+  CreateGroupInput,
   CreateOrderInput,
   CreatePublicOrderInput,
   ItemKitchenStatus,
+  JoinGroupInput,
   Order,
   OrderStatus,
+  ParticipantRosterResponse,
   PublicTableInfo,
+  StartGroupResponse,
+  VerifyGroupResponse,
+  VerifyOtpInput,
 } from '@/types/orders'
 import type {
   Expense,
@@ -339,10 +345,28 @@ export const orderApi = {
 }
 
 export const publicOrderApi = {
-  getTableInfo: (qrToken: string) => apiClient.get<PublicTableInfo>(`/public/tables/${qrToken}`),
+  getTableInfo: (qrToken: string, participantToken?: string) =>
+    apiClient.get<PublicTableInfo>(`/public/tables/${qrToken}`, { params: { participantToken } }),
   createOrder: (qrToken: string, payload: CreatePublicOrderInput) =>
-    apiClient.post<{ order: Order; guestToken: string }>(`/public/tables/${qrToken}/orders`, payload),
+    apiClient.post<{ order: Order }>(`/public/tables/${qrToken}/orders`, payload),
   getOrder: (orderId: string) => apiClient.get<{ order: Order }>(`/public/orders/${orderId}`),
+}
+
+// OTP-verified "Invite & Create Group" / "Join a Group Order" flow - see
+// server/src/services/groupOrderService.ts.
+export const groupOrderApi = {
+  startCreateGroup: (qrToken: string, payload: CreateGroupInput) =>
+    apiClient.post<StartGroupResponse>(`/public/tables/${qrToken}/group/create`, payload),
+  verifyCreateGroup: (qrToken: string, payload: VerifyOtpInput) =>
+    apiClient.post<VerifyGroupResponse>(`/public/tables/${qrToken}/group/verify`, payload),
+  startJoinGroup: (qrToken: string, payload: JoinGroupInput) =>
+    apiClient.post<StartGroupResponse>(`/public/tables/${qrToken}/group/join`, payload),
+  verifyJoinGroup: (qrToken: string, payload: VerifyOtpInput) =>
+    apiClient.post<VerifyGroupResponse>(`/public/tables/${qrToken}/group/verify-join`, payload),
+  getParticipants: (qrToken: string, participantToken: string) =>
+    apiClient.get<ParticipantRosterResponse>(`/public/tables/${qrToken}/group/participants`, {
+      params: { participantToken },
+    }),
 }
 
 // ---------------------------------------------------------------------------
