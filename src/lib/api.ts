@@ -27,6 +27,15 @@ import type {
   PublicTableInfo,
 } from '@/types/orders'
 import type {
+  Expense,
+  Ingredient,
+  PurchaseOrder,
+  PurchaseOrderStatus,
+  RecipeLine,
+  StockMovement,
+  Supplier,
+} from '@/types/inventory'
+import type {
   CreateCustomerInput,
   CreateFeedbackInput,
   Customer,
@@ -36,6 +45,25 @@ import type {
   CustomerProfileResponse,
   UpdateCustomerInput,
 } from '@/types/customers'
+import type {
+  GenerateInvoiceInput,
+  Invoice,
+  Payment,
+  RecordPaymentInput,
+  Refund,
+  RefundPaymentInput,
+} from '@/types/billing'
+import type {
+  BestSellersReport,
+  DailySalesReport,
+  InventoryConsumptionReport,
+  OrderCancellationAnalysisReport,
+  PaymentMethodBreakdownReport,
+  ReportDateRangeParams,
+  ReportSortBy,
+  SalesByCategoryReport,
+  TableOccupancyReport,
+} from '@/types/reports'
 
 export const apiClient = axios.create({
   baseURL: '/api',
@@ -313,7 +341,7 @@ export const orderApi = {
 export const publicOrderApi = {
   getTableInfo: (qrToken: string) => apiClient.get<PublicTableInfo>(`/public/tables/${qrToken}`),
   createOrder: (qrToken: string, payload: CreatePublicOrderInput) =>
-    apiClient.post<{ order: Order }>(`/public/tables/${qrToken}/orders`, payload),
+    apiClient.post<{ order: Order; guestToken: string }>(`/public/tables/${qrToken}/orders`, payload),
   getOrder: (orderId: string) => apiClient.get<{ order: Order }>(`/public/orders/${orderId}`),
 }
 
@@ -339,4 +367,203 @@ export const customerApi = {
       `/restaurants/${restaurantId}/customers/${customerId}/feedback`,
       payload,
     ),
+}
+
+// ---------------------------------------------------------------------------
+// Billing: invoices, payments & refunds
+// ---------------------------------------------------------------------------
+
+export const billingApi = {
+  getInvoice: (restaurantId: string, orderId: string) =>
+    apiClient.get<{ invoice: Invoice }>(`/restaurants/${restaurantId}/orders/${orderId}/invoice`),
+  generateInvoice: (restaurantId: string, orderId: string, payload: GenerateInvoiceInput = {}) =>
+    apiClient.post<{ invoice: Invoice }>(`/restaurants/${restaurantId}/orders/${orderId}/invoice`, payload),
+  listPayments: (restaurantId: string, orderId?: string) =>
+    apiClient.get<{ payments: Payment[] }>(`/restaurants/${restaurantId}/payments`, {
+      params: orderId ? { orderId } : {},
+    }),
+  getPayment: (restaurantId: string, paymentId: string) =>
+    apiClient.get<{ payment: Payment }>(`/restaurants/${restaurantId}/payments/${paymentId}`),
+  recordPayment: (restaurantId: string, payload: RecordPaymentInput) =>
+    apiClient.post<{ payment: Payment }>(`/restaurants/${restaurantId}/payments`, payload),
+  refundPayment: (restaurantId: string, paymentId: string, payload: RefundPaymentInput) =>
+    apiClient.post<{ refund: Refund; payment: Payment }>(
+      `/restaurants/${restaurantId}/payments/${paymentId}/refund`,
+      payload,
+    ),
+}
+
+// ---------------------------------------------------------------------------
+// Inventory: suppliers, ingredients, recipes, purchase orders & expenses
+// ---------------------------------------------------------------------------
+
+export interface SupplierPayload {
+  name: string
+  contactName?: string | null
+  phone: string
+  email?: string | null
+  address?: string | null
+}
+
+export interface IngredientPayload {
+  name: string
+  unit: Ingredient['unit']
+  currentStock?: number
+  minStockLevel?: number
+  costPerUnit?: number | null
+  supplierId?: string | null
+}
+
+export interface RecipeLineInput {
+  ingredientId: string
+  quantityRequired: number
+  unit: Ingredient['unit']
+}
+
+export interface PurchaseOrderItemInput {
+  ingredientId: string
+  quantity: number
+  costPerUnit: number
+}
+
+export interface ExpensePayload {
+  title: string
+  category: Expense['category']
+  amount: number
+  paidTo?: string | null
+  expenseDate: string
+  description?: string | null
+}
+
+export const supplierApi = {
+  list: (restaurantId: string) => apiClient.get<{ suppliers: Supplier[] }>(`/restaurants/${restaurantId}/suppliers`),
+  create: (restaurantId: string, payload: SupplierPayload) =>
+    apiClient.post<{ supplier: Supplier }>(`/restaurants/${restaurantId}/suppliers`, payload),
+  update: (restaurantId: string, supplierId: string, payload: Partial<SupplierPayload>) =>
+    apiClient.patch<{ supplier: Supplier }>(`/restaurants/${restaurantId}/suppliers/${supplierId}`, payload),
+  remove: (restaurantId: string, supplierId: string) =>
+    apiClient.delete<void>(`/restaurants/${restaurantId}/suppliers/${supplierId}`),
+}
+
+export const ingredientApi = {
+  list: (restaurantId: string) =>
+    apiClient.get<{ ingredients: Ingredient[] }>(`/restaurants/${restaurantId}/ingredients`),
+  lowStock: (restaurantId: string) =>
+    apiClient.get<{ ingredients: Ingredient[] }>(`/restaurants/${restaurantId}/ingredients/low-stock`),
+  create: (restaurantId: string, payload: IngredientPayload) =>
+    apiClient.post<{ ingredient: Ingredient }>(`/restaurants/${restaurantId}/ingredients`, payload),
+  update: (restaurantId: string, ingredientId: string, payload: Partial<IngredientPayload>) =>
+    apiClient.patch<{ ingredient: Ingredient }>(`/restaurants/${restaurantId}/ingredients/${ingredientId}`, payload),
+  remove: (restaurantId: string, ingredientId: string) =>
+    apiClient.delete<void>(`/restaurants/${restaurantId}/ingredients/${ingredientId}`),
+  adjustStock: (
+    restaurantId: string,
+    ingredientId: string,
+    payload: { type: 'adjustment' | 'wastage'; quantityDelta: number; notes?: string | null },
+  ) =>
+    apiClient.post<{ ingredient: Ingredient; movement: StockMovement }>(
+      `/restaurants/${restaurantId}/ingredients/${ingredientId}/adjust`,
+      payload,
+    ),
+  listMovements: (restaurantId: string, ingredientId: string) =>
+    apiClient.get<{ movements: StockMovement[] }>(`/restaurants/${restaurantId}/ingredients/${ingredientId}/movements`),
+}
+
+export const recipeApi = {
+  get: (restaurantId: string, menuItemId: string) =>
+    apiClient.get<{ lines: RecipeLine[] }>(`/restaurants/${restaurantId}/menu-items/${menuItemId}/recipe`),
+  set: (restaurantId: string, menuItemId: string, lines: RecipeLineInput[]) =>
+    apiClient.put<{ lines: RecipeLine[] }>(`/restaurants/${restaurantId}/menu-items/${menuItemId}/recipe`, { lines }),
+}
+
+export const purchaseOrderApi = {
+  list: (restaurantId: string, status?: PurchaseOrderStatus) =>
+    apiClient.get<{ purchaseOrders: PurchaseOrder[] }>(`/restaurants/${restaurantId}/purchase-orders`, {
+      params: status ? { status } : {},
+    }),
+  get: (restaurantId: string, poId: string) =>
+    apiClient.get<{ purchaseOrder: PurchaseOrder }>(`/restaurants/${restaurantId}/purchase-orders/${poId}`),
+  create: (restaurantId: string, payload: { supplierId: string; expectedDate?: string | null; items: PurchaseOrderItemInput[] }) =>
+    apiClient.post<{ purchaseOrder: PurchaseOrder }>(`/restaurants/${restaurantId}/purchase-orders`, payload),
+  updateStatus: (restaurantId: string, poId: string, status: 'ordered' | 'cancelled') =>
+    apiClient.patch<{ purchaseOrder: PurchaseOrder }>(
+      `/restaurants/${restaurantId}/purchase-orders/${poId}/status`,
+      { status },
+    ),
+  receive: (restaurantId: string, poId: string) =>
+    apiClient.post<{ purchaseOrder: PurchaseOrder }>(`/restaurants/${restaurantId}/purchase-orders/${poId}/receive`, {}),
+}
+
+export const expenseApi = {
+  list: (restaurantId: string) => apiClient.get<{ expenses: Expense[] }>(`/restaurants/${restaurantId}/expenses`),
+  create: (restaurantId: string, payload: ExpensePayload) =>
+    apiClient.post<{ expense: Expense }>(`/restaurants/${restaurantId}/expenses`, payload),
+  update: (restaurantId: string, expenseId: string, payload: Partial<ExpensePayload>) =>
+    apiClient.patch<{ expense: Expense }>(`/restaurants/${restaurantId}/expenses/${expenseId}`, payload),
+  remove: (restaurantId: string, expenseId: string) =>
+    apiClient.delete<void>(`/restaurants/${restaurantId}/expenses/${expenseId}`),
+}
+
+// ---------------------------------------------------------------------------
+// Reports & Analytics
+// ---------------------------------------------------------------------------
+
+/** Triggers a real browser download of a Blob response (used for the CSV
+ * exports below) - no server-side state, just the standard
+ * create-object-URL-and-click-a-link dance. */
+function downloadBlob(blob: Blob, fallbackFilename: string, contentDisposition?: string) {
+  const match = contentDisposition?.match(/filename="?([^"]+)"?/)
+  const filename = match?.[1] ?? fallbackFilename
+  const url = window.URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = filename
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
+  window.URL.revokeObjectURL(url)
+}
+
+export const reportApi = {
+  dailySales: (restaurantId: string, params: ReportDateRangeParams) =>
+    apiClient.get<{ report: DailySalesReport }>(`/restaurants/${restaurantId}/reports/daily-sales`, { params }),
+  salesByCategory: (restaurantId: string, params: ReportDateRangeParams) =>
+    apiClient.get<{ report: SalesByCategoryReport }>(`/restaurants/${restaurantId}/reports/sales-by-category`, {
+      params,
+    }),
+  bestSellers: (restaurantId: string, params: ReportDateRangeParams & { limit?: number; sortBy?: ReportSortBy }) =>
+    apiClient.get<{ report: BestSellersReport }>(`/restaurants/${restaurantId}/reports/best-sellers`, { params }),
+  paymentMethodBreakdown: (restaurantId: string, params: ReportDateRangeParams) =>
+    apiClient.get<{ report: PaymentMethodBreakdownReport }>(
+      `/restaurants/${restaurantId}/reports/payment-method-breakdown`,
+      { params },
+    ),
+  tableOccupancy: (restaurantId: string, params: ReportDateRangeParams) =>
+    apiClient.get<{ report: TableOccupancyReport }>(`/restaurants/${restaurantId}/reports/table-occupancy`, {
+      params,
+    }),
+  orderCancellationAnalysis: (restaurantId: string, params: ReportDateRangeParams) =>
+    apiClient.get<{ report: OrderCancellationAnalysisReport }>(
+      `/restaurants/${restaurantId}/reports/order-cancellation-analysis`,
+      { params },
+    ),
+  inventoryConsumption: (restaurantId: string, params: ReportDateRangeParams) =>
+    apiClient.get<{ report: InventoryConsumptionReport }>(
+      `/restaurants/${restaurantId}/reports/inventory-consumption`,
+      { params },
+    ),
+  downloadDailySalesCsv: async (restaurantId: string, params: ReportDateRangeParams) => {
+    const res = await apiClient.get(`/restaurants/${restaurantId}/reports/daily-sales/export`, {
+      params,
+      responseType: 'blob',
+    })
+    downloadBlob(res.data as Blob, 'daily-sales.csv', res.headers['content-disposition'])
+  },
+  downloadSalesByCategoryCsv: async (restaurantId: string, params: ReportDateRangeParams) => {
+    const res = await apiClient.get(`/restaurants/${restaurantId}/reports/sales-by-category/export`, {
+      params,
+      responseType: 'blob',
+    })
+    downloadBlob(res.data as Blob, 'sales-by-category.csv', res.headers['content-disposition'])
+  },
 }
