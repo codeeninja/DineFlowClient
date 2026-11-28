@@ -21,10 +21,32 @@ export function usePublicMenu(slugOrId: string | undefined) {
   })
 }
 
+function guestTokenStorageKey(qrToken: string) {
+  return `dineflow:guestToken:${qrToken}`
+}
+
+/**
+ * If this table already has an active order in progress, the server rejects
+ * a request that doesn't present the guestToken it handed back when that
+ * session was opened - this is what stops a different device (someone else
+ * scanning or photographing the same table's QR code) from ordering onto a
+ * table that isn't theirs. Persisted in localStorage (survives closing the
+ * tab, unlike sessionStorage) so the same device/customer can keep ordering
+ * more rounds through their own meal. See server/src/services/publicOrderService.ts.
+ */
 export function usePlacePublicOrder(qrToken: string | undefined) {
   return useMutation({
-    mutationFn: (payload: CreatePublicOrderInput) =>
-      publicOrderApi.createOrder(qrToken!, payload).then((res) => res.data.order),
+    mutationFn: (payload: CreatePublicOrderInput) => {
+      const storedGuestToken = qrToken ? localStorage.getItem(guestTokenStorageKey(qrToken)) : null
+      return publicOrderApi
+        .createOrder(qrToken!, { ...payload, guestToken: storedGuestToken ?? undefined })
+        .then((res) => {
+          if (qrToken && res.data.guestToken) {
+            localStorage.setItem(guestTokenStorageKey(qrToken), res.data.guestToken)
+          }
+          return res.data.order
+        })
+    },
   })
 }
 

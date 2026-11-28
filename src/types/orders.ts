@@ -85,6 +85,8 @@ export interface CreatePublicOrderInput {
   customerPhone?: string | null
   items: CreateOrderItemInput[]
   idempotencyKey?: string
+  /** Proves this device opened (or already owns) this table's active session. */
+  guestToken?: string
 }
 
 export interface PublicTableInfo {
