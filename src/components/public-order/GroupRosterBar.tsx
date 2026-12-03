@@ -34,28 +34,28 @@ export default function GroupRosterBar({ qrToken, participantToken, groupCode, m
   }
 
   return (
-    <div className="rounded-xl border border-border bg-card shadow-sm">
+    <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-card">
       <button
         type="button"
         onClick={() => setExpanded((e) => !e)}
-        className="flex w-full items-center justify-between gap-2 px-3 py-2.5"
+        className="flex min-h-[3rem] w-full items-center justify-between gap-2 px-3.5 py-3"
       >
-        <div className="flex items-center gap-2">
-          <div className="flex h-8 w-8 items-center justify-center rounded-full bg-primary/10 text-primary">
+        <div className="flex items-center gap-2.5">
+          <div className="flex h-9 w-9 items-center justify-center rounded-full bg-primary/10 text-primary">
             <Users className="h-4 w-4" />
           </div>
-          <span className="text-sm font-medium">
+          <span className="text-sm font-semibold">
             {participants.length || 1} {participants.length === 1 ? 'person' : 'people'} at this table
           </span>
         </div>
-        <ChevronDown className={cn('h-4 w-4 text-muted-foreground transition-transform', expanded && 'rotate-180')} />
+        <ChevronDown className={cn('h-4 w-4 shrink-0 text-muted-foreground transition-transform', expanded && 'rotate-180')} />
       </button>
 
       {expanded && (
-        <div className="space-y-3 border-t border-border/60 px-3 pb-3 pt-2.5">
+        <div className="space-y-3 border-t border-border/60 bg-secondary/30 px-3.5 pb-3.5 pt-3">
           <div className="flex flex-wrap gap-1.5">
             {participants.map((p) => (
-              <Badge key={p.id} variant={p.id === myParticipantId ? 'default' : 'outline'} className="gap-1">
+              <Badge key={p.id} variant={p.id === myParticipantId ? 'default' : 'outline'} className="gap-1 py-1">
                 {p.isGroupOwner && <Crown className="h-3 w-3" />}
                 {p.name}
                 {p.id === myParticipantId && ' (you)'}
@@ -65,12 +65,12 @@ export default function GroupRosterBar({ qrToken, participantToken, groupCode, m
           <button
             type="button"
             onClick={handleCopyCode}
-            className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground"
+            className="flex min-h-[2rem] items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground"
           >
-            {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+            {copied ? <Check className="h-3.5 w-3.5 text-primary" /> : <Copy className="h-3.5 w-3.5" />}
             Group code: <span className="font-mono font-semibold tracking-widest text-foreground">{groupCode}</span>
           </button>
-          <p className="text-xs text-muted-foreground">
+          <p className="text-xs leading-relaxed text-muted-foreground">
             Anyone else at this table can order too - just have them scan the same QR code on their own phone.
           </p>
         </div>
