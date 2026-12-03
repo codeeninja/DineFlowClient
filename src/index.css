@@ -86,13 +86,21 @@
    bill isn't cut off at the dialog's max-height when printed. Does not
    affect on-screen rendering anywhere (only applies under @media print).
 
-   `.invoice-print-area` must stay in NORMAL document flow (no position:
-   fixed/inset:0) - a fixed-position element is pinned to every printed
-   page independently, which is what caused the invoice to visually repeat/
-   split/overlap across pages instead of flowing onto a second page like
-   ordinary text. The dialog wrapper is reset to static/full-width instead,
-   which is what actually lets a long bill paginate correctly. */
+   `visibility: hidden` (unlike `display: none`) keeps every hidden element
+   in document flow, so without taking the invoice OUT of flow it gets
+   pushed down by all the now-invisible sidebar/page content above it -
+   printing a near-blank first page before the invoice starts on page 2.
+   `position: fixed` escapes that, but a fixed element is pinned to and
+   repeated on EVERY printed page in CSS Paged Media (it's the mechanism
+   for running headers/footers), which is what caused the earlier
+   repeat/overlap bug. `position: absolute` is the one that does both:
+   positioned once (escapes the preceding hidden flow) without repeating
+   per page, and with no `bottom`/height constraint it paginates normally
+   past one page for a longer bill. */
 @media print {
+  @page {
+    margin: 10mm;
+  }
   body * {
     visibility: hidden;
   }
@@ -101,7 +109,11 @@
     visibility: visible;
   }
   .invoice-print-area {
-    padding: 1rem;
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    padding: 0;
   }
   [role='dialog'] {
     position: static !important;
