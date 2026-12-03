@@ -70,6 +70,12 @@ import type {
   SalesByCategoryReport,
   TableOccupancyReport,
 } from '@/types/reports'
+import type {
+  CreateRestaurantInput,
+  CreateRestaurantResponse,
+  PlatformRestaurant,
+  UpdateRestaurantStatusResponse,
+} from '@/types/platform'
 
 export const apiClient = axios.create({
   baseURL: '/api',
@@ -139,6 +145,18 @@ export const authApi = {
 export const restaurantApi = {
   getStaff: (restaurantId: string) =>
     apiClient.get<{ staff: StaffMember[] }>(`/restaurants/${restaurantId}/staff`),
+}
+
+// ---------------------------------------------------------------------------
+// Super Admin / Platform (restaurant provisioning, activate/deactivate)
+// ---------------------------------------------------------------------------
+
+export const platformApi = {
+  listRestaurants: () => apiClient.get<{ restaurants: PlatformRestaurant[] }>('/platform/restaurants'),
+  createRestaurant: (payload: CreateRestaurantInput) =>
+    apiClient.post<CreateRestaurantResponse>('/platform/restaurants', payload),
+  updateRestaurantStatus: (id: string, isActive: boolean) =>
+    apiClient.patch<UpdateRestaurantStatusResponse>(`/platform/restaurants/${id}`, { isActive }),
 }
 
 // ---------------------------------------------------------------------------

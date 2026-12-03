@@ -1,6 +1,7 @@
 import { Navigate, Route, Routes } from 'react-router-dom'
-import { ProtectedRoute, PublicOnlyRoute } from '@/components/auth/ProtectedRoute'
+import { ProtectedRoute, PublicOnlyRoute, SuperAdminRoute } from '@/components/auth/ProtectedRoute'
 import { DashboardLayout } from '@/components/layout/DashboardLayout'
+import { PlatformLayout } from '@/components/layout/PlatformLayout'
 
 import LoginPage from '@/pages/auth/LoginPage'
 import RegisterPage from '@/pages/auth/RegisterPage'
@@ -21,6 +22,8 @@ import CustomersPage from '@/pages/dashboard/CustomersPage'
 import ReportsPage from '@/pages/dashboard/ReportsPage'
 import StaffPage from '@/pages/dashboard/StaffPage'
 import SettingsPage from '@/pages/dashboard/SettingsPage'
+
+import PlatformDashboard from '@/pages/platform/PlatformDashboard'
 
 function App() {
   return (
@@ -53,6 +56,16 @@ function App() {
           <Route path="reports" element={<ReportsPage />} />
           <Route path="staff" element={<StaffPage />} />
           <Route path="settings" element={<SettingsPage />} />
+        </Route>
+      </Route>
+
+      {/* Super Admin / Platform area - a super admin has no restaurant
+          membership at all, so it gets its own top-level layout and guard
+          (SuperAdminRoute), separate from the per-restaurant dashboard shell
+          above. See components/layout/PlatformLayout.tsx. */}
+      <Route element={<SuperAdminRoute />}>
+        <Route path="/platform" element={<PlatformLayout />}>
+          <Route index element={<PlatformDashboard />} />
         </Route>
       </Route>
 
