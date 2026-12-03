@@ -1,20 +1,42 @@
 import { useMemo, useState } from 'react'
-import { ChefHat, Clock, LayoutGrid, AlertTriangle, CalendarClock, Receipt } from 'lucide-react'
+import {
+  ChefHat,
+  Clock,
+  LayoutGrid,
+  AlertTriangle,
+  CalendarClock,
+  Receipt,
+  Wallet,
+  Users,
+  XCircle,
+  Timer,
+} from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
 import { StatCard, BarRow, ReportSection } from '@/components/reports/ReportPrimitives'
 import { DateRangePicker } from '@/components/reports/DateRangePicker'
 import { useAuthStore, useCurrentRestaurant, useCurrentRole } from '@/store/authStore'
-import { useDailySalesReport, useBestSellersReport } from '@/hooks/useReports'
+import {
+  useDailySalesReport,
+  useBestSellersReport,
+  useSalesByCategoryReport,
+  useTableOccupancyReport,
+  useOrderCancellationAnalysisReport,
+  usePaymentMethodBreakdownReport,
+} from '@/hooks/useReports'
 import { useOrders } from '@/hooks/useOrders'
 import { useTables } from '@/hooks/useTables'
 import { useReservations } from '@/hooks/useReservations'
 import { useLowStockIngredients } from '@/hooks/useInventory'
+import { usePayments } from '@/hooks/useBilling'
+import { useCustomers } from '@/hooks/useCustomers'
 import { useCanViewReports } from '@/hooks/useReportPermissions'
 import { useCanViewOrders } from '@/hooks/useOrderPermissions'
 import { useCanViewInventory } from '@/hooks/useInventoryPermissions'
 import { useCanViewTables } from '@/hooks/useTablePermissions'
+import { useCanViewBilling } from '@/hooks/useBillingPermissions'
+import { useCanViewCustomers } from '@/hooks/useCustomerPermissions'
 import type { ReportDateRangeParams } from '@/types/reports'
 import type { OrderStatus } from '@/types/orders'
 
@@ -22,6 +44,26 @@ const money = (n: number) => `₹${n.toLocaleString('en-IN', { maximumFractionDi
 const todayIso = () => new Date().toISOString().slice(0, 10)
 
 const PENDING_KITCHEN_STATUSES: OrderStatus[] = ['pending', 'accepted', 'preparing']
+
+const ORDER_STATUS_ORDER: OrderStatus[] = [
+  'pending',
+  'accepted',
+  'preparing',
+  'ready',
+  'served',
+  'completed',
+  'cancelled',
+]
+
+const ORDER_STATUS_DOT: Record<OrderStatus, string> = {
+  pending: 'bg-amber-500',
+  accepted: 'bg-blue-500',
+  preparing: 'bg-orange-500',
+  ready: 'bg-emerald-500',
+  served: 'bg-teal-500',
+  completed: 'bg-primary',
+  cancelled: 'bg-destructive',
+}
 
 /**
  * The real operational dashboard from the product spec ("today's sales,
@@ -45,13 +87,21 @@ export default function DashboardHome() {
   const canViewOrders = useCanViewOrders()
   const canViewTables = useCanViewTables()
   const canViewInventory = useCanViewInventory()
+  const canViewBilling = useCanViewBilling()
+  const canViewCustomers = useCanViewCustomers()
 
   const sales = useDailySalesReport(restaurantId, range, canViewReports)
   const bestSellers = useBestSellersReport(restaurantId, range, 'revenue', 5, canViewReports)
+  const salesByCategory = useSalesByCategoryReport(restaurantId, range, canViewReports)
+  const tableOccupancy = useTableOccupancyReport(restaurantId, range, canViewReports)
+  const cancellations = useOrderCancellationAnalysisReport(restaurantId, range, canViewReports)
+  const paymentMethods = usePaymentMethodBreakdownReport(restaurantId, range, canViewReports && canViewBilling)
   const orders = useOrders(restaurantId)
   const tables = useTables(restaurantId)
   const todaysReservations = useReservations(restaurantId, { date: todayIso() })
   const lowStock = useLowStockIngredients(restaurantId)
+  const recentPayments = usePayments(canViewBilling ? restaurantId : undefined)
+  const customerCount = useCustomers(canViewCustomers ? restaurantId : undefined, '', 1, 1)
 
   const pendingKitchenCount = useMemo(() => {
     if (!orders.data) return undefined
@@ -77,6 +127,20 @@ export default function DashboardHome() {
       .slice(0, 6)
   }, [orders.data])
 
+  const recentPaymentsList = useMemo(() => {
+    if (!recentPayments.data) return []
+    return [...recentPayments.data]
+      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+      .slice(0, 6)
+  }, [recentPayments.data])
+
+  const orderStatusCounts = useMemo(() => {
+    if (!orders.data) return undefined
+    const counts = Object.fromEntries(ORDER_STATUS_ORDER.map((s) => [s, 0])) as Record<OrderStatus, number>
+    for (const o of orders.data) counts[o.status] += 1
+    return counts
+  }, [orders.data])
+
   const maxDayRevenue = useMemo(
     () => Math.max(1, ...(sales.data?.breakdown.map((d) => d.revenue) ?? [0])),
     [sales.data],
@@ -84,6 +148,14 @@ export default function DashboardHome() {
   const maxBestSellerRevenue = useMemo(
     () => Math.max(1, ...(bestSellers.data?.bestSellers.map((i) => i.revenue) ?? [0])),
     [bestSellers.data],
+  )
+  const maxCategoryRevenue = useMemo(
+    () => Math.max(1, ...(salesByCategory.data?.categories.map((c) => c.revenue) ?? [0])),
+    [salesByCategory.data],
+  )
+  const maxBusiestTableSessions = useMemo(
+    () => Math.max(1, ...(tableOccupancy.data?.busiestTables.map((t) => t.sessionCount) ?? [0])),
+    [tableOccupancy.data],
   )
 
   return (
@@ -238,6 +310,166 @@ export default function DashboardHome() {
           </ReportSection>
         </div>
       )}
+
+      {canViewOrders && orderStatusCounts && (
+        <Card>
+          <CardHeader className="flex-row items-center gap-2 space-y-0">
+            <LayoutGrid className="h-4 w-4 text-primary" />
+            <CardTitle className="text-base">Order status distribution</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="flex flex-wrap gap-2">
+              {ORDER_STATUS_ORDER.map((status) => (
+                <div
+                  key={status}
+                  className="flex items-center gap-2 rounded-full border border-border bg-secondary/40 px-3 py-1.5 text-sm"
+                >
+                  <span className={`h-2 w-2 rounded-full ${ORDER_STATUS_DOT[status]}`} />
+                  <span className="capitalize text-muted-foreground">{status}</span>
+                  <span className="font-semibold tabular-nums">{orderStatusCounts[status]}</span>
+                </div>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {canViewReports && (
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+          <ReportSection
+            title="Sales by category"
+            description="Revenue share per menu category for the selected range."
+            isLoading={salesByCategory.isLoading}
+            isError={salesByCategory.isError}
+            isEmpty={(salesByCategory.data?.categories.length ?? 0) === 0}
+          >
+            <div className="space-y-3">
+              {salesByCategory.data?.categories.map((c) => (
+                <BarRow
+                  key={c.categoryId}
+                  label={c.categoryName}
+                  value={c.revenue}
+                  maxValue={maxCategoryRevenue}
+                  valueLabel={`${c.sharePct.toFixed(1)}% · ${money(c.revenue)}`}
+                />
+              ))}
+            </div>
+          </ReportSection>
+
+          <ReportSection
+            title="Busiest tables"
+            description="By session count for the selected range."
+            isLoading={tableOccupancy.isLoading}
+            isError={tableOccupancy.isError}
+            isEmpty={(tableOccupancy.data?.busiestTables.length ?? 0) === 0}
+          >
+            <div className="space-y-3">
+              {tableOccupancy.data?.busiestTables.map((t) => (
+                <BarRow
+                  key={t.tableId}
+                  label={`${t.tableNumber} · ${t.floorName}`}
+                  value={t.sessionCount}
+                  maxValue={maxBusiestTableSessions}
+                  valueLabel={`${t.sessionCount} sessions · avg ${Math.round(t.avgSessionMinutes)}m`}
+                />
+              ))}
+            </div>
+            {tableOccupancy.data && (
+              <p className="pt-1 text-xs text-muted-foreground">
+                <Timer className="mr-1 inline h-3 w-3" />
+                Average session length across all tables: {Math.round(tableOccupancy.data.overallAvgSessionMinutes)}{' '}
+                minutes
+              </p>
+            )}
+          </ReportSection>
+        </div>
+      )}
+
+      {canViewReports && cancellations.data && cancellations.data.totalOrders > 0 && (
+        <Card>
+          <CardHeader className="flex-row items-center gap-2 space-y-0">
+            <XCircle className="h-4 w-4 text-destructive" />
+            <div>
+              <CardTitle className="text-base">Cancellations</CardTitle>
+              <CardDescription>
+                {cancellations.data.cancelledCount} of {cancellations.data.totalOrders} orders cancelled (
+                {cancellations.data.cancellationRatePct.toFixed(1)}%) in this range.
+              </CardDescription>
+            </div>
+          </CardHeader>
+          {cancellations.data.reasonBreakdown.length > 0 && (
+            <CardContent className="flex flex-wrap gap-2">
+              {cancellations.data.reasonBreakdown.map((r) => (
+                <Badge key={r.reason} variant="outline">
+                  {r.reason}: {r.count}
+                </Badge>
+              ))}
+            </CardContent>
+          )}
+        </Card>
+      )}
+
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        {canViewBilling && (
+          <Card>
+            <CardHeader className="flex-row items-center gap-2 space-y-0">
+              <Wallet className="h-4 w-4 text-primary" />
+              <div>
+                <CardTitle className="text-base">Recent payments</CardTitle>
+                {paymentMethods.data && (
+                  <CardDescription>
+                    Net revenue this range: {money(paymentMethods.data.totalNetRevenue)}
+                  </CardDescription>
+                )}
+              </div>
+            </CardHeader>
+            <CardContent>
+              {recentPayments.isLoading ? (
+                <Skeleton className="h-24 w-full" />
+              ) : recentPaymentsList.length === 0 ? (
+                <p className="text-sm text-muted-foreground">No payments recorded yet.</p>
+              ) : (
+                <div className="divide-y divide-border">
+                  {recentPaymentsList.map((p) => (
+                    <div key={p.id} className="flex items-center justify-between gap-3 py-2.5 text-sm">
+                      <div className="flex items-center gap-2">
+                        <Badge variant="outline" className="capitalize">
+                          {p.method}
+                        </Badge>
+                        <Badge variant={p.status === 'completed' ? 'default' : 'secondary'} className="capitalize">
+                          {p.status}
+                        </Badge>
+                      </div>
+                      <span className="font-medium tabular-nums">{money(p.amount)}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        )}
+
+        {canViewCustomers && (
+          <Card>
+            <CardHeader className="flex-row items-center gap-2 space-y-0">
+              <Users className="h-4 w-4 text-primary" />
+              <CardTitle className="text-base">Customers</CardTitle>
+            </CardHeader>
+            <CardContent>
+              {customerCount.isLoading ? (
+                <Skeleton className="h-8 w-16" />
+              ) : (
+                <>
+                  <p className="text-2xl font-bold tracking-tight">
+                    {customerCount.data?.pagination.total ?? 0}
+                  </p>
+                  <p className="text-xs text-muted-foreground">Total customer profiles on file.</p>
+                </>
+              )}
+            </CardContent>
+          </Card>
+        )}
+      </div>
 
       {canViewOrders && (
         <Card>
