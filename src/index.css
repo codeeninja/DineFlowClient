@@ -84,7 +84,14 @@
    standard "hide everything, then un-hide one subtree" print trick, plus
    resetting the dialog's own fixed positioning/overflow clipping so a long
    bill isn't cut off at the dialog's max-height when printed. Does not
-   affect on-screen rendering anywhere (only applies under @media print). */
+   affect on-screen rendering anywhere (only applies under @media print).
+
+   `.invoice-print-area` must stay in NORMAL document flow (no position:
+   fixed/inset:0) - a fixed-position element is pinned to every printed
+   page independently, which is what caused the invoice to visually repeat/
+   split/overlap across pages instead of flowing onto a second page like
+   ordinary text. The dialog wrapper is reset to static/full-width instead,
+   which is what actually lets a long bill paginate correctly. */
 @media print {
   body * {
     visibility: hidden;
@@ -94,15 +101,17 @@
     visibility: visible;
   }
   .invoice-print-area {
-    position: fixed;
-    inset: 0;
-    overflow: visible;
     padding: 1rem;
   }
   [role='dialog'] {
     position: static !important;
+    inset: auto !important;
+    transform: none !important;
     max-height: none !important;
+    max-width: none !important;
+    width: 100% !important;
     overflow: visible !important;
     box-shadow: none !important;
+    border: none !important;
   }
 }
