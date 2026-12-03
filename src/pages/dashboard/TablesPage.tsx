@@ -1,8 +1,10 @@
 import { useState } from 'react'
-import { LayoutGrid, Plus, ShieldAlert } from 'lucide-react'
+import { Armchair, LayoutGrid, Plus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
+import { PageHeader } from '@/components/dashboard/PageHeader'
+import { NoAccessState } from '@/components/dashboard/NoAccessState'
 import { FloorFormDialog } from '@/components/tables/FloorFormDialog'
 import { TableFormDialog } from '@/components/tables/TableFormDialog'
 import { TableDetailDialog } from '@/components/tables/TableDetailDialog'
@@ -32,17 +34,7 @@ export default function TablesPage() {
   if (!restaurant) return null
 
   if (!canView) {
-    return (
-      <div className="mx-auto flex max-w-2xl flex-col items-center gap-6 pt-16 text-center">
-        <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-secondary text-destructive">
-          <ShieldAlert className="h-8 w-8" />
-        </div>
-        <div className="space-y-2">
-          <h1 className="text-2xl font-bold tracking-tight">Tables & QR ordering</h1>
-          <p className="text-muted-foreground">Your role does not have access to this module.</p>
-        </div>
-      </div>
-    )
+    return <NoAccessState title="Tables & QR ordering" />
   }
 
   function openCreateTable(floorId?: string) {
@@ -68,17 +60,18 @@ export default function TablesPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">Tables & QR ordering</h1>
-          <p className="text-muted-foreground">Floors, tables, live status and table sessions.</p>
-        </div>
-        {canManage && (
-          <Button variant="outline" onClick={() => setFloorFormOpen(true)}>
-            <Plus className="h-4 w-4" /> Add floor
-          </Button>
-        )}
-      </div>
+      <PageHeader
+        icon={Armchair}
+        title="Tables & QR ordering"
+        description="Floors, tables, live status and table sessions."
+        actions={
+          canManage && (
+            <Button variant="outline" onClick={() => setFloorFormOpen(true)}>
+              <Plus className="h-4 w-4" /> Add floor
+            </Button>
+          )
+        }
+      />
 
       {(floorsLoading || tablesLoading) && (
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">

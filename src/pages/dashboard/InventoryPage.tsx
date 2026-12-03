@@ -6,7 +6,6 @@ import {
   Pencil,
   Plus,
   Receipt,
-  ShieldAlert,
   SlidersHorizontal,
   Truck,
   UtensilsCrossed,
@@ -15,6 +14,8 @@ import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
+import { PageHeader } from '@/components/dashboard/PageHeader'
+import { NoAccessState } from '@/components/dashboard/NoAccessState'
 import { cn } from '@/lib/utils'
 import { useCurrentRestaurant } from '@/store/authStore'
 import { useCanManageInventory, useCanViewInventory } from '@/hooks/useInventoryPermissions'
@@ -92,35 +93,26 @@ export default function InventoryPage() {
   if (!restaurant) return null
 
   if (!canView) {
-    return (
-      <div className="mx-auto flex max-w-2xl flex-col items-center gap-6 pt-16 text-center">
-        <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-secondary text-destructive">
-          <ShieldAlert className="h-8 w-8" />
-        </div>
-        <div className="space-y-2">
-          <h1 className="text-2xl font-bold tracking-tight">Inventory</h1>
-          <p className="text-muted-foreground">Your role does not have access to this module.</p>
-        </div>
-      </div>
-    )
+    return <NoAccessState title="Inventory" />
   }
 
   const lowStockIds = new Set((lowStock ?? []).map((i) => i.id))
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">Inventory</h1>
-          <p className="text-muted-foreground">Ingredients, recipes, suppliers, purchase orders and expenses.</p>
-        </div>
-        {!!lowStock?.length && (
-          <Badge variant="destructive" className="gap-1">
-            <AlertTriangle className="h-3.5 w-3.5" /> {lowStock.length} low-stock ingredient
-            {lowStock.length === 1 ? '' : 's'}
-          </Badge>
-        )}
-      </div>
+      <PageHeader
+        icon={Boxes}
+        title="Inventory"
+        description="Ingredients, recipes, suppliers, purchase orders and expenses."
+        actions={
+          !!lowStock?.length && (
+            <Badge variant="destructive" className="gap-1">
+              <AlertTriangle className="h-3.5 w-3.5" /> {lowStock.length} low-stock ingredient
+              {lowStock.length === 1 ? '' : 's'}
+            </Badge>
+          )
+        }
+      />
 
       <div className="flex flex-wrap gap-2 border-b pb-2">
         {TABS.map((t) => (

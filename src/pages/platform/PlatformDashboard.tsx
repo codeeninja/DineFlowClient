@@ -1,9 +1,10 @@
 import { useState } from 'react'
-import { Ban, CheckCircle2, Loader2 } from 'lucide-react'
+import { Ban, Building2, CheckCircle2, Loader2 } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
+import { PageHeader } from '@/components/dashboard/PageHeader'
 import { CreateRestaurantDialog } from '@/components/platform/CreateRestaurantDialog'
 import { usePlatformRestaurants, useUpdateRestaurantStatus } from '@/hooks/usePlatform'
 import type { PlatformRestaurant } from '@/types/platform'
@@ -37,15 +38,12 @@ export default function PlatformDashboard() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">Restaurants</h1>
-          <p className="text-muted-foreground">
-            Onboard new restaurant clients and manage account status across the platform.
-          </p>
-        </div>
-        <CreateRestaurantDialog />
-      </div>
+      <PageHeader
+        icon={Building2}
+        title="Restaurants"
+        description="Onboard new restaurant clients and manage account status across the platform."
+        actions={<CreateRestaurantDialog />}
+      />
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <Card>

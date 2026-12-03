@@ -1,9 +1,11 @@
 import { useState } from 'react'
-import { BarChart3, ShieldAlert } from 'lucide-react'
+import { BarChart3 } from 'lucide-react'
 import { DateRangePicker } from '@/components/reports/DateRangePicker'
 import { StatCard, BarRow, ReportSection } from '@/components/reports/ReportPrimitives'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { PageHeader } from '@/components/dashboard/PageHeader'
+import { NoAccessState } from '@/components/dashboard/NoAccessState'
 import {
   useDailySalesReport,
   useSalesByCategoryReport,
@@ -38,17 +40,7 @@ export default function ReportsPage() {
   if (!restaurant) return null
 
   if (!canView) {
-    return (
-      <div className="mx-auto flex max-w-2xl flex-col items-center gap-6 pt-16 text-center">
-        <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-secondary text-destructive">
-          <ShieldAlert className="h-8 w-8" />
-        </div>
-        <div className="space-y-2">
-          <h1 className="text-2xl font-bold tracking-tight">Reports</h1>
-          <p className="text-muted-foreground">Your role does not have access to this module.</p>
-        </div>
-      </div>
-    )
+    return <NoAccessState title="Reports" />
   }
 
   const maxDailyRevenue = Math.max(1, ...(dailySales.data?.breakdown.map((d) => d.revenue) ?? [0]))
@@ -60,15 +52,12 @@ export default function ReportsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight">
-            <BarChart3 className="h-6 w-6" /> Reports & Analytics
-          </h1>
-          <p className="text-muted-foreground">Sales, operational and inventory reports, computed live from your data.</p>
-        </div>
-        <DateRangePicker value={range} onChange={setRange} />
-      </div>
+      <PageHeader
+        icon={BarChart3}
+        title="Reports & Analytics"
+        description="Sales, operational and inventory reports, computed live from your data."
+        actions={<DateRangePicker value={range} onChange={setRange} />}
+      />
 
       {/* 1. Daily sales */}
       <ReportSection

@@ -4,6 +4,8 @@ import { ShieldAlert, UserCog } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
+import { Skeleton } from '@/components/ui/skeleton'
+import { PageHeader } from '@/components/dashboard/PageHeader'
 import { restaurantApi } from '@/lib/api'
 import { useCurrentRestaurant } from '@/store/authStore'
 
@@ -29,14 +31,18 @@ export default function StaffPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight">Staff</h1>
-        <p className="text-muted-foreground">
-          Members of {restaurant?.name ?? 'your restaurant'}. This list is fetched live from the backend's
-          role-protected <code className="rounded bg-secondary px-1 py-0.5 text-xs">GET /api/restaurants/:id/staff</code>{' '}
-          route (Owner / Manager only).
-        </p>
-      </div>
+      <PageHeader
+        icon={UserCog}
+        title="Staff"
+        description={
+          <>
+            Members of {restaurant?.name ?? 'your restaurant'}. This list is fetched live from the backend's
+            role-protected{' '}
+            <code className="rounded bg-secondary px-1 py-0.5 text-xs">GET /api/restaurants/:id/staff</code> route
+            (Owner / Manager only).
+          </>
+        }
+      />
 
       {forbidden && (
         <Card className="border-destructive/30 bg-destructive/5">
@@ -61,9 +67,15 @@ export default function StaffPage() {
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-1">
-            {isLoading && <p className="text-sm text-muted-foreground">Loading staff...</p>}
+            {isLoading && (
+              <div className="space-y-2 py-1">
+                {Array.from({ length: 3 }).map((_, i) => (
+                  <Skeleton key={i} className="h-14 w-full" />
+                ))}
+              </div>
+            )}
             {!isLoading && data?.length === 0 && (
-              <p className="text-sm text-muted-foreground">No staff members yet.</p>
+              <p className="py-6 text-center text-sm text-muted-foreground">No staff members yet.</p>
             )}
             {data?.map((member) => (
               <div

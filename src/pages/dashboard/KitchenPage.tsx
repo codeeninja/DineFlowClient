@@ -1,7 +1,9 @@
 import { useState } from 'react'
-import { ChefHat, ShieldAlert } from 'lucide-react'
+import { ChefHat } from 'lucide-react'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Badge } from '@/components/ui/badge'
+import { PageHeader } from '@/components/dashboard/PageHeader'
+import { NoAccessState } from '@/components/dashboard/NoAccessState'
 import { OrderTicketCard } from '@/components/kitchen/OrderTicketCard'
 import { CancelOrderDialog } from '@/components/kitchen/CancelOrderDialog'
 import { useOrders, useOrdersRealtime, useUpdateOrderStatus, useUpdateItemKitchenStatus } from '@/hooks/useOrders'
@@ -38,17 +40,7 @@ export default function KitchenPage() {
   if (!restaurant) return null
 
   if (!canView) {
-    return (
-      <div className="mx-auto flex max-w-2xl flex-col items-center gap-6 pt-16 text-center">
-        <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-secondary text-destructive">
-          <ShieldAlert className="h-8 w-8" />
-        </div>
-        <div className="space-y-2">
-          <h1 className="text-2xl font-bold tracking-tight">Kitchen display</h1>
-          <p className="text-muted-foreground">Your role does not have access to this module.</p>
-        </div>
-      </div>
-    )
+    return <NoAccessState title="Kitchen display" />
   }
 
   const board = BOARD_COLUMNS.map((column) => ({
@@ -76,15 +68,14 @@ export default function KitchenPage() {
 
   return (
     <div className="flex h-full flex-col space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight">
-            <ChefHat className="h-6 w-6" /> Kitchen display
-          </h1>
-          <p className="text-muted-foreground">Live order queue, updated in real time.</p>
-        </div>
-        {!canManageKitchen && <Badge variant="outline">View only - your role can't advance kitchen status</Badge>}
-      </div>
+      <PageHeader
+        icon={ChefHat}
+        title="Kitchen display"
+        description="Live order queue, updated in real time."
+        actions={
+          !canManageKitchen && <Badge variant="outline">View only - your role can't advance kitchen status</Badge>
+        }
+      />
 
       {isLoading ? (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">

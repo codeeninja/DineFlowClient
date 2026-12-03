@@ -1,10 +1,12 @@
 import { useState } from 'react'
-import { ClipboardList, Plus, ShieldAlert } from 'lucide-react'
+import { ClipboardList, Plus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Select } from '@/components/ui/select'
+import { PageHeader } from '@/components/dashboard/PageHeader'
+import { NoAccessState } from '@/components/dashboard/NoAccessState'
 import { NewOrderDialog } from '@/components/orders/NewOrderDialog'
 import { useOrders, useOrdersRealtime } from '@/hooks/useOrders'
 import { useCanCreateOrders, useCanViewOrders } from '@/hooks/useOrderPermissions'
@@ -34,50 +36,39 @@ export default function OrdersPage() {
   if (!restaurant) return null
 
   if (!canView) {
-    return (
-      <div className="mx-auto flex max-w-2xl flex-col items-center gap-6 pt-16 text-center">
-        <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-secondary text-destructive">
-          <ShieldAlert className="h-8 w-8" />
-        </div>
-        <div className="space-y-2">
-          <h1 className="text-2xl font-bold tracking-tight">Orders</h1>
-          <p className="text-muted-foreground">Your role does not have access to this module.</p>
-        </div>
-      </div>
-    )
+    return <NoAccessState title="Orders" />
   }
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight">
-            <ClipboardList className="h-6 w-6" /> Orders
-          </h1>
-          <p className="text-muted-foreground">Dine-in, takeaway and QR orders, updated in real time.</p>
-        </div>
-        <div className="flex items-center gap-2">
-          <Select
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value as OrderStatus | '')}
-            className="w-40"
-          >
-            <option value="">All statuses</option>
-            <option value="pending">New</option>
-            <option value="accepted">Accepted</option>
-            <option value="preparing">Preparing</option>
-            <option value="ready">Ready</option>
-            <option value="served">Served</option>
-            <option value="completed">Completed</option>
-            <option value="cancelled">Cancelled</option>
-          </Select>
-          {canCreate && (
-            <Button onClick={() => setNewOrderOpen(true)}>
-              <Plus className="h-4 w-4" /> New order
-            </Button>
-          )}
-        </div>
-      </div>
+      <PageHeader
+        icon={ClipboardList}
+        title="Orders"
+        description="Dine-in, takeaway and QR orders, updated in real time."
+        actions={
+          <>
+            <Select
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value as OrderStatus | '')}
+              className="w-40"
+            >
+              <option value="">All statuses</option>
+              <option value="pending">New</option>
+              <option value="accepted">Accepted</option>
+              <option value="preparing">Preparing</option>
+              <option value="ready">Ready</option>
+              <option value="served">Served</option>
+              <option value="completed">Completed</option>
+              <option value="cancelled">Cancelled</option>
+            </Select>
+            {canCreate && (
+              <Button onClick={() => setNewOrderOpen(true)}>
+                <Plus className="h-4 w-4" /> New order
+              </Button>
+            )}
+          </>
+        }
+      />
 
       {isLoading && (
         <div className="space-y-2">

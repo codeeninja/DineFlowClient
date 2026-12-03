@@ -1,6 +1,7 @@
 import { useState } from 'react'
-import { ShieldAlert } from 'lucide-react'
+import { ShieldAlert, UtensilsCrossed } from 'lucide-react'
 import { Card, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
+import { PageHeader } from '@/components/dashboard/PageHeader'
 import { CategorySidebar } from '@/components/menu/CategorySidebar'
 import { MenuItemsPanel } from '@/components/menu/MenuItemsPanel'
 import { useCategories } from '@/hooks/useCategories'
@@ -18,13 +19,16 @@ export default function MenuPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight">Menu management</h1>
-        <p className="text-muted-foreground">
-          Categories, items, variants and add-ons for {restaurant.name}.{' '}
-          {!canManage && 'You have read-only access to this menu.'}
-        </p>
-      </div>
+      <PageHeader
+        icon={UtensilsCrossed}
+        title="Menu management"
+        description={
+          <>
+            Categories, items, variants and add-ons for {restaurant.name}.{' '}
+            {!canManage && 'You have read-only access to this menu.'}
+          </>
+        }
+      />
 
       {!canManage && (
         <Card className="border-accent/40 bg-accent/5">

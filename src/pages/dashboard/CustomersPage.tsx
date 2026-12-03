@@ -1,10 +1,12 @@
 import { useState } from 'react'
-import { Users, Plus, Search, ShieldAlert, Gift } from 'lucide-react'
+import { Users, Plus, Search, Gift } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Badge } from '@/components/ui/badge'
+import { PageHeader } from '@/components/dashboard/PageHeader'
+import { NoAccessState } from '@/components/dashboard/NoAccessState'
 import { CustomerFormDialog } from '@/components/customers/CustomerFormDialog'
 import { CustomerDetailDialog } from '@/components/customers/CustomerDetailDialog'
 import { useCustomers } from '@/hooks/useCustomers'
@@ -35,48 +37,37 @@ export default function CustomersPage() {
   if (!restaurant) return null
 
   if (!canView) {
-    return (
-      <div className="mx-auto flex max-w-2xl flex-col items-center gap-6 pt-16 text-center">
-        <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-secondary text-destructive">
-          <ShieldAlert className="h-8 w-8" />
-        </div>
-        <div className="space-y-2">
-          <h1 className="text-2xl font-bold tracking-tight">Customers</h1>
-          <p className="text-muted-foreground">Your role does not have access to this module.</p>
-        </div>
-      </div>
-    )
+    return <NoAccessState title="Customers" />
   }
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight">
-            <Users className="h-6 w-6" /> Customers
-          </h1>
-          <p className="text-muted-foreground">Profiles, order history, feedback and loyalty.</p>
-        </div>
-        <div className="flex items-center gap-2">
-          <div className="relative">
-            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              value={searchInput}
-              onChange={(e) => {
-                setSearchInput(e.target.value)
-                debouncedSetQuery(e.target.value)
-              }}
-              placeholder="Search by name or phone..."
-              className="w-64 pl-8"
-            />
-          </div>
-          {canManage && (
-            <Button onClick={() => setNewCustomerOpen(true)}>
-              <Plus className="h-4 w-4" /> New customer
-            </Button>
-          )}
-        </div>
-      </div>
+      <PageHeader
+        icon={Users}
+        title="Customers"
+        description="Profiles, order history, feedback and loyalty."
+        actions={
+          <>
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                value={searchInput}
+                onChange={(e) => {
+                  setSearchInput(e.target.value)
+                  debouncedSetQuery(e.target.value)
+                }}
+                placeholder="Search by name or phone..."
+                className="w-64 pl-8"
+              />
+            </div>
+            {canManage && (
+              <Button onClick={() => setNewCustomerOpen(true)}>
+                <Plus className="h-4 w-4" /> New customer
+              </Button>
+            )}
+          </>
+        }
+      />
 
       {isLoading && (
         <div className="space-y-2">

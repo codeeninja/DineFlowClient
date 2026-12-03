@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Armchair, Pencil, Plus, ShieldAlert, X } from 'lucide-react'
+import { Armchair, CalendarClock, Pencil, Plus, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -7,6 +7,8 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
+import { PageHeader } from '@/components/dashboard/PageHeader'
+import { NoAccessState } from '@/components/dashboard/NoAccessState'
 import { ReservationFormDialog } from '@/components/reservations/ReservationFormDialog'
 import { SeatReservationDialog } from '@/components/reservations/SeatReservationDialog'
 import { useCancelReservation, useReservations } from '@/hooks/useReservations'
@@ -49,17 +51,7 @@ export default function ReservationsPage() {
   if (!restaurant) return null
 
   if (!canView) {
-    return (
-      <div className="mx-auto flex max-w-2xl flex-col items-center gap-6 pt-16 text-center">
-        <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-secondary text-destructive">
-          <ShieldAlert className="h-8 w-8" />
-        </div>
-        <div className="space-y-2">
-          <h1 className="text-2xl font-bold tracking-tight">Reservations</h1>
-          <p className="text-muted-foreground">Your role does not have access to this module.</p>
-        </div>
-      </div>
-    )
+    return <NoAccessState title="Reservations" />
   }
 
   function openCreate() {
@@ -83,17 +75,18 @@ export default function ReservationsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">Reservations</h1>
-          <p className="text-muted-foreground">Book, seat and manage table reservations.</p>
-        </div>
-        {canManage && (
-          <Button onClick={openCreate}>
-            <Plus className="h-4 w-4" /> New reservation
-          </Button>
-        )}
-      </div>
+      <PageHeader
+        icon={CalendarClock}
+        title="Reservations"
+        description="Book, seat and manage table reservations."
+        actions={
+          canManage && (
+            <Button onClick={openCreate}>
+              <Plus className="h-4 w-4" /> New reservation
+            </Button>
+          )
+        }
+      />
 
       <Card>
         <CardContent className="flex flex-wrap items-end gap-4 pt-6">

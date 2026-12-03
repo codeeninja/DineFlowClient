@@ -1,8 +1,10 @@
 import { useMemo, useState } from 'react'
-import { Receipt, ShieldAlert } from 'lucide-react'
+import { Receipt } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
+import { PageHeader } from '@/components/dashboard/PageHeader'
+import { NoAccessState } from '@/components/dashboard/NoAccessState'
 import { BillingDialog } from '@/components/billing/BillingDialog'
 import { useBillingRealtime } from '@/hooks/useBilling'
 import { useCanViewBilling } from '@/hooks/useBillingPermissions'
@@ -62,27 +64,16 @@ export default function BillingPage() {
   if (!restaurant) return null
 
   if (!canView) {
-    return (
-      <div className="mx-auto flex max-w-2xl flex-col items-center gap-6 pt-16 text-center">
-        <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-secondary text-destructive">
-          <ShieldAlert className="h-8 w-8" />
-        </div>
-        <div className="space-y-2">
-          <h1 className="text-2xl font-bold tracking-tight">Billing &amp; payments</h1>
-          <p className="text-muted-foreground">Your role does not have access to this module.</p>
-        </div>
-      </div>
-    )
+    return <NoAccessState title="Billing & payments" />
   }
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight">
-          <Receipt className="h-6 w-6" /> Billing &amp; payments
-        </h1>
-        <p className="text-muted-foreground">Generate bills, record payments and process refunds.</p>
-      </div>
+      <PageHeader
+        icon={Receipt}
+        title="Billing & payments"
+        description="Generate bills, record payments and process refunds."
+      />
 
       {isLoading && (
         <div className="space-y-2">
