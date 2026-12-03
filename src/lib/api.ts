@@ -76,6 +76,15 @@ import type {
   PlatformRestaurant,
   UpdateRestaurantStatusResponse,
 } from '@/types/platform'
+import type {
+  CreateBranchInput,
+  RestaurantBranch,
+  RestaurantPaymentMethod,
+  RestaurantProfile,
+  UpdateBranchInput,
+  UpdatePaymentMethodInput,
+  UpdateRestaurantProfileInput,
+} from '@/types/settings'
 
 export const apiClient = axios.create({
   baseURL: '/api',
@@ -142,9 +151,25 @@ export const authApi = {
     apiClient.post('/auth/reset-password', payload),
 }
 
+export interface CreateStaffPayload {
+  name: string
+  email: string
+  password: string
+  roleName: string
+}
+
+export interface UpdateStaffPayload {
+  roleName?: string
+  isActive?: boolean
+}
+
 export const restaurantApi = {
   getStaff: (restaurantId: string) =>
     apiClient.get<{ staff: StaffMember[] }>(`/restaurants/${restaurantId}/staff`),
+  addStaff: (restaurantId: string, payload: CreateStaffPayload) =>
+    apiClient.post<{ staff: StaffMember }>(`/restaurants/${restaurantId}/staff`, payload),
+  updateStaff: (restaurantId: string, userId: string, payload: UpdateStaffPayload) =>
+    apiClient.patch<{ staff: StaffMember }>(`/restaurants/${restaurantId}/staff/${userId}`, payload),
 }
 
 // ---------------------------------------------------------------------------
@@ -613,4 +638,40 @@ export const reportApi = {
     })
     downloadBlob(res.data as Blob, 'sales-by-category.csv', res.headers['content-disposition'])
   },
+}
+
+// ---------------------------------------------------------------------------
+// Settings: restaurant profile, payment methods, branches
+// ---------------------------------------------------------------------------
+
+export type UpdateRestaurantProfilePayload = UpdateRestaurantProfileInput
+export type UpdatePaymentMethodPayload = UpdatePaymentMethodInput
+export type CreateBranchPayload = CreateBranchInput
+export type UpdateBranchPayload = UpdateBranchInput
+
+export const settingsApi = {
+  getProfile: (restaurantId: string) =>
+    apiClient.get<{ restaurant: RestaurantProfile }>(`/restaurants/${restaurantId}/settings/profile`),
+  updateProfile: (restaurantId: string, payload: UpdateRestaurantProfilePayload) =>
+    apiClient.patch<{ restaurant: RestaurantProfile }>(`/restaurants/${restaurantId}/settings/profile`, payload),
+  listPaymentMethods: (restaurantId: string) =>
+    apiClient.get<{ paymentMethods: RestaurantPaymentMethod[] }>(
+      `/restaurants/${restaurantId}/settings/payment-methods`,
+    ),
+  updatePaymentMethod: (restaurantId: string, paymentMethodId: string, payload: UpdatePaymentMethodPayload) =>
+    apiClient.patch<{ paymentMethod: RestaurantPaymentMethod }>(
+      `/restaurants/${restaurantId}/settings/payment-methods/${paymentMethodId}`,
+      payload,
+    ),
+}
+
+export const branchApi = {
+  list: (restaurantId: string) =>
+    apiClient.get<{ branches: RestaurantBranch[] }>(`/restaurants/${restaurantId}/branches`),
+  create: (restaurantId: string, payload: CreateBranchPayload) =>
+    apiClient.post<{ branch: RestaurantBranch }>(`/restaurants/${restaurantId}/branches`, payload),
+  update: (restaurantId: string, branchId: string, payload: UpdateBranchPayload) =>
+    apiClient.patch<{ branch: RestaurantBranch }>(`/restaurants/${restaurantId}/branches/${branchId}`, payload),
+  remove: (restaurantId: string, branchId: string) =>
+    apiClient.delete<void>(`/restaurants/${restaurantId}/branches/${branchId}`),
 }

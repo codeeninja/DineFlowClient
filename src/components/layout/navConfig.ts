@@ -39,5 +39,7 @@ export const navItems: NavItem[] = [
   // server/src/seeders/20260101000001-seed-roles-and-permissions.js.
   { label: 'Reports', to: '/dashboard/reports', icon: BarChart3, roles: ['owner', 'manager'] },
   { label: 'Staff', to: '/dashboard/staff', icon: UserCog, roles: ['owner', 'manager'] },
-  { label: 'Settings', to: '/dashboard/settings', icon: Settings },
+  // restaurant.manage is seeded to owner/manager only - see
+  // server/src/seeders/20261203100001-grant-restaurant-manage-to-manager.js.
+  { label: 'Settings', to: '/dashboard/settings', icon: Settings, roles: ['owner', 'manager'] },
 ]
