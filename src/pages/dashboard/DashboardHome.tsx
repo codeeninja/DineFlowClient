@@ -340,17 +340,19 @@ export default function DashboardHome() {
               {tables.isLoading || !tableCounts ? (
                 <Skeleton className="h-16 w-full" />
               ) : (
+                // emerald/rose/amber match lib/tableStatus.ts's TABLE_STATUS_META
+                // dot colors for these same three statuses everywhere else.
                 <div className="grid grid-cols-3 gap-2 text-center">
                   <div>
-                    <p className="text-xl font-bold text-primary">{tableCounts.available}</p>
+                    <p className="text-xl font-bold text-emerald-600 dark:text-emerald-400">{tableCounts.available}</p>
                     <p className="text-xs text-muted-foreground">Available</p>
                   </div>
                   <div>
-                    <p className="text-xl font-bold text-destructive">{tableCounts.occupied}</p>
+                    <p className="text-xl font-bold text-rose-600 dark:text-rose-400">{tableCounts.occupied}</p>
                     <p className="text-xs text-muted-foreground">Occupied</p>
                   </div>
                   <div>
-                    <p className="text-xl font-bold text-amber-600">{tableCounts.reserved}</p>
+                    <p className="text-xl font-bold text-amber-600 dark:text-amber-400">{tableCounts.reserved}</p>
                     <p className="text-xs text-muted-foreground">Reserved</p>
                   </div>
                 </div>
