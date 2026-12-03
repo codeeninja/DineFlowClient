@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import {
   ChefHat,
   Clock,
@@ -10,11 +10,18 @@ import {
   Users,
   XCircle,
   Timer,
+  IndianRupee,
+  ShoppingBag,
+  Gauge,
+  ChefHat as KitchenIcon,
+  ArrowUpRight,
+  ArrowDownRight,
+  Minus,
 } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
-import { StatCard, BarRow, ReportSection } from '@/components/reports/ReportPrimitives'
+import { BarRow, ReportSection } from '@/components/reports/ReportPrimitives'
 import { DateRangePicker } from '@/components/reports/DateRangePicker'
 import { useAuthStore, useCurrentRestaurant, useCurrentRole } from '@/store/authStore'
 import {
@@ -65,6 +72,105 @@ const ORDER_STATUS_DOT: Record<OrderStatus, string> = {
   cancelled: 'bg-destructive',
 }
 
+const isoDate = (d: Date) => d.toISOString().slice(0, 10)
+const addDays = (d: Date, n: number) => {
+  const copy = new Date(d)
+  copy.setDate(copy.getDate() + n)
+  return copy
+}
+
+/**
+ * The immediately-preceding period of equal length, for a "vs last period"
+ * comparison on the hero stats - e.g. "today" compares to yesterday,
+ * "last7days" compares to the 7 days before that. Always resolved to an
+ * explicit custom start/end so it's a single, predictable report query
+ * regardless of which preset (or custom range) is currently selected.
+ */
+function previousPeriodRange(range: ReportDateRangeParams): ReportDateRangeParams {
+  const today = new Date()
+  switch (range.range) {
+    case 'today':
+      return { range: 'custom', start: isoDate(addDays(today, -1)), end: isoDate(addDays(today, -1)) }
+    case 'yesterday':
+      return { range: 'custom', start: isoDate(addDays(today, -2)), end: isoDate(addDays(today, -2)) }
+    case 'last7days':
+      return { range: 'custom', start: isoDate(addDays(today, -13)), end: isoDate(addDays(today, -7)) }
+    case 'last30days':
+      return { range: 'custom', start: isoDate(addDays(today, -59)), end: isoDate(addDays(today, -30)) }
+    case 'custom': {
+      if (!range.start || !range.end) return range
+      const start = new Date(range.start)
+      const end = new Date(range.end)
+      const spanDays = Math.round((end.getTime() - start.getTime()) / 86_400_000) + 1
+      return {
+        range: 'custom',
+        start: isoDate(addDays(start, -spanDays)),
+        end: isoDate(addDays(start, -1)),
+      }
+    }
+  }
+}
+
+function pctChange(current: number, previous: number): number | undefined {
+  if (previous === 0) return current === 0 ? 0 : undefined // undefined = "no prior data to compare"
+  return ((current - previous) / previous) * 100
+}
+
+function TrendBadge({ pct }: { pct: number | undefined }) {
+  if (pct === undefined) return null
+  const flat = Math.abs(pct) < 0.5
+  const up = pct > 0
+  const Icon = flat ? Minus : up ? ArrowUpRight : ArrowDownRight
+  const tone = flat ? 'text-muted-foreground' : up ? 'text-primary' : 'text-destructive'
+  return (
+    <span className={`inline-flex items-center gap-0.5 text-xs font-semibold ${tone}`}>
+      <Icon className="h-3.5 w-3.5" />
+      {Math.abs(pct).toFixed(0)}%
+    </span>
+  )
+}
+
+/** Icon-badged hero stat tile with a vs-previous-period trend indicator. */
+function HeroStat({
+  icon: Icon,
+  tone,
+  label,
+  value,
+  pct,
+  hint,
+}: {
+  icon: typeof IndianRupee
+  tone: 'primary' | 'accent' | 'destructive'
+  label: string
+  value: ReactNode
+  pct?: number
+  hint?: string
+}) {
+  const toneClasses =
+    tone === 'destructive'
+      ? 'bg-destructive/10 text-destructive'
+      : tone === 'accent'
+        ? 'bg-accent/15 text-accent'
+        : 'bg-primary/10 text-primary'
+  return (
+    <Card className="overflow-hidden">
+      <CardContent className="flex items-start justify-between gap-3 py-5">
+        <div className="space-y-1">
+          <p className="text-sm text-muted-foreground">{label}</p>
+          <p className="text-2xl font-bold tracking-tight">{value}</p>
+          <div className="flex items-center gap-1.5">
+            {pct !== undefined && <TrendBadge pct={pct} />}
+            {hint && <span className="text-xs text-muted-foreground">{hint}</span>}
+          </div>
+        </div>
+        <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${toneClasses}`}>
+          <Icon className="h-5 w-5" />
+        </div>
+      </CardContent>
+    </Card>
+  )
+}
+
 /**
  * The real operational dashboard from the product spec ("today's sales,
  * orders, AOV, pending kitchen orders, table status, reservations,
@@ -90,7 +196,10 @@ export default function DashboardHome() {
   const canViewBilling = useCanViewBilling()
   const canViewCustomers = useCanViewCustomers()
 
+  const previousRange = useMemo(() => previousPeriodRange(range), [range])
+
   const sales = useDailySalesReport(restaurantId, range, canViewReports)
+  const previousSales = useDailySalesReport(restaurantId, previousRange, canViewReports)
   const bestSellers = useBestSellersReport(restaurantId, range, 'revenue', 5, canViewReports)
   const salesByCategory = useSalesByCategoryReport(restaurantId, range, canViewReports)
   const tableOccupancy = useTableOccupancyReport(restaurantId, range, canViewReports)
@@ -107,6 +216,11 @@ export default function DashboardHome() {
     if (!orders.data) return undefined
     return orders.data.filter((o) => PENDING_KITCHEN_STATUSES.includes(o.status)).length
   }, [orders.data])
+
+  const revenueTrend = pctChange(sales.data?.totalRevenue ?? 0, previousSales.data?.totalRevenue ?? 0)
+  const ordersTrend = pctChange(sales.data?.totalOrders ?? 0, previousSales.data?.totalOrders ?? 0)
+  const aovTrend = pctChange(sales.data?.averageOrderValue ?? 0, previousSales.data?.averageOrderValue ?? 0)
+  const trendsReady = !sales.isLoading && !previousSales.isLoading
 
   const tableCounts = useMemo(() => {
     if (!tables.data) return undefined
@@ -177,22 +291,39 @@ export default function DashboardHome() {
 
       {canViewReports && (
         <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-          <StatCard
+          <HeroStat
+            icon={IndianRupee}
+            tone="primary"
             label="Sales"
             value={sales.isLoading ? <Skeleton className="h-8 w-20" /> : money(sales.data?.totalRevenue ?? 0)}
+            pct={trendsReady ? revenueTrend : undefined}
+            hint="vs last period"
           />
-          <StatCard
+          <HeroStat
+            icon={ShoppingBag}
+            tone="primary"
             label="Orders"
             value={sales.isLoading ? <Skeleton className="h-8 w-12" /> : (sales.data?.totalOrders ?? 0)}
+            pct={trendsReady ? ordersTrend : undefined}
+            hint="vs last period"
           />
-          <StatCard
+          <HeroStat
+            icon={Gauge}
+            tone="accent"
             label="Avg order value"
-            value={sales.isLoading ? <Skeleton className="h-8 w-16" /> : money(Math.round(sales.data?.averageOrderValue ?? 0))}
+            value={
+              sales.isLoading ? <Skeleton className="h-8 w-16" /> : money(Math.round(sales.data?.averageOrderValue ?? 0))
+            }
+            pct={trendsReady ? aovTrend : undefined}
+            hint="vs last period"
           />
           {canViewOrders && (
-            <StatCard
+            <HeroStat
+              icon={KitchenIcon}
+              tone={(pendingKitchenCount ?? 0) > 0 ? 'destructive' : 'primary'}
               label="Pending in kitchen"
               value={orders.isLoading ? <Skeleton className="h-8 w-10" /> : (pendingKitchenCount ?? 0)}
+              hint="right now"
             />
           )}
         </div>
