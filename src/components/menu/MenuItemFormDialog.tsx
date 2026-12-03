@@ -1,8 +1,8 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { isAxiosError } from 'axios'
-import { Loader2 } from 'lucide-react'
+import { Loader2, Sparkles } from 'lucide-react'
 import {
   Dialog,
   DialogContent,
@@ -21,7 +21,7 @@ import { Separator } from '@/components/ui/separator'
 import { VariantsManager } from '@/components/menu/VariantsManager'
 import { AddonsManager } from '@/components/menu/AddonsManager'
 import { menuItemFormSchema, type MenuItemFormValues } from '@/validation/menuSchemas'
-import { useCreateMenuItem, useUpdateMenuItem } from '@/hooks/useMenuItems'
+import { useCreateMenuItem, useGenerateMenuDescription, useUpdateMenuItem } from '@/hooks/useMenuItems'
 import type { Category, MenuItem } from '@/types/menu'
 
 export function MenuItemFormDialog({
@@ -45,7 +45,9 @@ export function MenuItemFormDialog({
   const isEditing = !!item
   const createItem = useCreateMenuItem(restaurantId)
   const updateItem = useUpdateMenuItem(restaurantId)
+  const generateDescription = useGenerateMenuDescription(restaurantId)
   const pending = createItem.isPending || updateItem.isPending
+  const [aiDescriptionError, setAiDescriptionError] = useState<string | null>(null)
 
   const form = useForm<MenuItemFormValues>({
     resolver: zodResolver(menuItemFormSchema),
@@ -131,6 +133,33 @@ export function MenuItemFormDialog({
     }
   }
 
+  // "AI drafts, human approves": this only fills the (still-editable)
+  // description textarea - nothing is saved until the staff member reviews
+  // it and submits the form as normal. Reuses whatever's already typed in
+  // the description box as raw notes/ingredients input if present, so it's
+  // useful both for a blank new item and for tidying up a rough draft.
+  async function handleGenerateDescription() {
+    setAiDescriptionError(null)
+    const name = form.getValues('name')?.trim()
+    if (!name) {
+      form.setError('name', { message: 'Enter a name first so AI has something to describe' })
+      return
+    }
+    const category = categories.find((c) => c.id === form.getValues('categoryId'))?.name
+    const notes = form.getValues('description')?.trim() || undefined
+
+    try {
+      const description = await generateDescription.mutateAsync({ name, category, notes })
+      if (description) {
+        form.setValue('description', description, { shouldDirty: true })
+      } else {
+        setAiDescriptionError("Couldn't generate a description right now - please write your own.")
+      }
+    } catch {
+      setAiDescriptionError("Couldn't generate a description right now - please write your own.")
+    }
+  }
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-2xl">
@@ -169,8 +198,28 @@ export function MenuItemFormDialog({
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="item-description">Description</Label>
+            <div className="flex items-center justify-between">
+              <Label htmlFor="item-description">Description</Label>
+              {canManage && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  className="h-7 gap-1 px-2 text-xs font-medium text-primary hover:bg-primary/10"
+                  disabled={generateDescription.isPending}
+                  onClick={handleGenerateDescription}
+                >
+                  {generateDescription.isPending ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Sparkles className="h-3.5 w-3.5" />
+                  )}
+                  Generate with AI
+                </Button>
+              )}
+            </div>
             <Textarea id="item-description" rows={2} {...form.register('description')} />
+            {aiDescriptionError && <p className="text-xs text-muted-foreground">{aiDescriptionError}</p>}
           </div>
 
           <div className="grid grid-cols-3 gap-4">

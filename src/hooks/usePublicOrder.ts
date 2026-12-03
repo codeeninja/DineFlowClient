@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { publicOrderApi, publicMenuApi, groupOrderApi } from '@/lib/api'
+import { publicOrderApi, publicMenuApi, groupOrderApi, type SuggestAddonCartItem } from '@/lib/api'
 import { getPublicSocket } from '@/lib/socket'
 import type {
   CreateGroupInput,
@@ -194,6 +194,28 @@ export function useTableSessionLive(tableSessionId: string | undefined, particip
       socket.off('session:orderAdded', onOrderAdded)
     }
   }, [tableSessionId, participantToken, queryClient])
+}
+
+/**
+ * AI upsell suggestion for the cart/review step - refetches whenever the
+ * cart's composition changes (key is just the sorted item names, not the
+ * whole cart object, to avoid refetching on every quantity/addon tweak).
+ * Nice-to-have: any failure already degrades server-side to
+ * `{ item: null, reason: null }`, and `retry: false` keeps a slow/failed call
+ * from blocking or retrying against something the customer doesn't need.
+ */
+export function useSuggestAddon(restaurantId: string | undefined, cartItems: SuggestAddonCartItem[]) {
+  const key = cartItems
+    .map((c) => c.name)
+    .sort()
+    .join('|')
+  return useQuery({
+    queryKey: ['public-addon-suggestion', restaurantId, key],
+    queryFn: () => publicMenuApi.suggestAddon(restaurantId!, cartItems).then((res) => res.data),
+    enabled: !!restaurantId && cartItems.length > 0,
+    retry: false,
+    staleTime: 60_000,
+  })
 }
 
 /**

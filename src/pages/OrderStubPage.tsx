@@ -10,6 +10,8 @@ import { CategoryNav } from '@/components/public-order/CategoryNav'
 import { CartBar } from '@/components/public-order/CartBar'
 import { StatusStepper } from '@/components/public-order/StatusStepper'
 import GroupRosterBar from '@/components/public-order/GroupRosterBar'
+import { VoiceOrderButton } from '@/components/public-order/VoiceOrderButton'
+import { UpsellSuggestionCard } from '@/components/public-order/UpsellSuggestionCard'
 import {
   clearStoredParticipant,
   readStoredParticipant,
@@ -380,6 +382,13 @@ export default function OrderStubPage() {
           )}
 
           {lines.length > 0 && (
+            <UpsellSuggestionCard
+              restaurantId={tableInfo.restaurant.id}
+              cartItems={lines.map((l) => ({ name: l.name }))}
+            />
+          )}
+
+          {lines.length > 0 && (
             <Card className="bg-secondary/40">
               <CardContent className="space-y-1 p-4">
                 <div className="flex justify-between text-sm text-muted-foreground">
@@ -506,6 +515,7 @@ export default function OrderStubPage() {
       </div>
 
       <CartBar itemCount={cartItemCount(lines)} total={total} onView={() => setStep('review')} />
+      <VoiceOrderButton restaurantId={tableInfo.restaurant.id} />
     </PublicShell>
   )
 }

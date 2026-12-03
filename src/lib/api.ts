@@ -226,6 +226,12 @@ export interface AddonPayload {
   isAvailable?: boolean
 }
 
+export interface GenerateMenuDescriptionPayload {
+  name: string
+  category?: string
+  notes?: string
+}
+
 export const menuApi = {
   // Categories
   listCategories: (restaurantId: string) =>
@@ -276,10 +282,50 @@ export const menuApi = {
     ),
   removeAddon: (restaurantId: string, itemId: string, addonId: string) =>
     apiClient.delete<void>(`/restaurants/${restaurantId}/menu-items/${itemId}/addons/${addonId}`),
+
+  // AI-assisted description draft (menu.manage). Standalone - no itemId - so
+  // it works from the create dialog too, before the item exists. Returns the
+  // drafted text only; the staff member reviews/edits it before saving.
+  generateDescription: (restaurantId: string, payload: GenerateMenuDescriptionPayload) =>
+    apiClient.post<{ description: string | null }>(
+      `/restaurants/${restaurantId}/menu-items/generate-description`,
+      payload,
+    ),
+}
+
+export interface SuggestAddonCartItem {
+  name: string
+  category?: string
+}
+
+export interface SuggestAddonResponse {
+  item: { id: string; name: string; basePrice: number } | null
+  reason: string | null
+}
+
+export interface ParsedVoiceOrderItem {
+  menuItemId: string
+  name: string
+  basePrice: number
+  quantity: number
+}
+
+export interface ParseVoiceOrderResponse {
+  matched: ParsedVoiceOrderItem[]
+  unmatched: string[]
 }
 
 export const publicMenuApi = {
   getMenu: (slugOrId: string) => apiClient.get<PublicMenuResponse>(`/public/restaurants/${slugOrId}/menu`),
+  // AI upsell suggestion for the cart/review step - nice-to-have, always
+  // resolves 200 with `{ item: null, reason: null }` when there's nothing to
+  // suggest (see server/src/services/publicMenuService.ts).
+  suggestAddon: (slugOrId: string, cartItems: SuggestAddonCartItem[]) =>
+    apiClient.post<SuggestAddonResponse>(`/public/restaurants/${slugOrId}/menu/suggest-addon`, { cartItems }),
+  // AI voice-order parsing (Web Speech API transcript -> structured items,
+  // matched strictly against the real menu).
+  parseVoiceOrder: (slugOrId: string, transcript: string) =>
+    apiClient.post<ParseVoiceOrderResponse>(`/public/restaurants/${slugOrId}/menu/parse-voice-order`, { transcript }),
 }
 
 // ---------------------------------------------------------------------------

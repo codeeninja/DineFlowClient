@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   menuApi,
   type AddonPayload,
+  type GenerateMenuDescriptionPayload,
   type MenuItemPayload,
   type VariantPayload,
 } from '@/lib/api'
@@ -121,5 +122,15 @@ export function useRemoveAddon(restaurantId: string | undefined) {
     mutationFn: ({ itemId, addonId }: { itemId: string; addonId: string }) =>
       menuApi.removeAddon(restaurantId!, itemId, addonId),
     onSuccess: () => invalidateMenuItems(queryClient, restaurantId),
+  })
+}
+
+// AI-assisted description draft - no cache to invalidate, it never saves
+// anything itself (the staff member reviews/edits the text, then the normal
+// create/update mutation above saves it like any other field).
+export function useGenerateMenuDescription(restaurantId: string | undefined) {
+  return useMutation({
+    mutationFn: (payload: GenerateMenuDescriptionPayload) =>
+      menuApi.generateDescription(restaurantId!, payload).then((res) => res.data.description),
   })
 }
