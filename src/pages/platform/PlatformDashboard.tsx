@@ -2,9 +2,10 @@ import { useState } from 'react'
 import { Ban, Building2, CheckCircle2, Loader2 } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { PageHeader } from '@/components/dashboard/PageHeader'
+import { StatCard } from '@/components/reports/ReportPrimitives'
 import { CreateRestaurantDialog } from '@/components/platform/CreateRestaurantDialog'
 import { usePlatformRestaurants, useUpdateRestaurantStatus } from '@/hooks/usePlatform'
 import type { PlatformRestaurant } from '@/types/platform'
@@ -46,24 +47,9 @@ export default function PlatformDashboard() {
       />
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <Card>
-          <CardHeader className="pb-2">
-            <CardDescription>Total restaurants</CardDescription>
-            <CardTitle className="text-3xl">{total}</CardTitle>
-          </CardHeader>
-        </Card>
-        <Card>
-          <CardHeader className="pb-2">
-            <CardDescription>Active</CardDescription>
-            <CardTitle className="text-3xl">{active}</CardTitle>
-          </CardHeader>
-        </Card>
-        <Card>
-          <CardHeader className="pb-2">
-            <CardDescription>Deactivated</CardDescription>
-            <CardTitle className="text-3xl">{total - active}</CardTitle>
-          </CardHeader>
-        </Card>
+        <StatCard label="Total restaurants" value={total} />
+        <StatCard label="Active" value={active} />
+        <StatCard label="Deactivated" value={total - active} />
       </div>
 
       <Card>
