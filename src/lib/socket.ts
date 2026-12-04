@@ -23,7 +23,7 @@ export function getStaffSocket(restaurantId: string, accessToken: string): Socke
     staffSocket.disconnect()
   }
   staffSocketKey = key
-  staffSocket = io('/', {
+  staffSocket = io(import.meta.env.VITE_SOCKET_URL || '/', {
     path: '/socket.io',
     auth: { token: accessToken, restaurantId },
     transports: ['websocket', 'polling'],
@@ -42,7 +42,7 @@ let publicSocket: Socket | null = null
 /** Anonymous connection used only by the customer-facing order-status view. */
 export function getPublicSocket(): Socket {
   if (!publicSocket) {
-    publicSocket = io('/', {
+    publicSocket = io(import.meta.env.VITE_SOCKET_URL || '/', {
       path: '/socket.io',
       transports: ['websocket', 'polling'],
     })

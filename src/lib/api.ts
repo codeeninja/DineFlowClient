@@ -87,7 +87,7 @@ import type {
 } from '@/types/settings'
 
 export const apiClient = axios.create({
-  baseURL: '/api',
+  baseURL: import.meta.env.VITE_API_BASE_URL || '/api',
   withCredentials: true, // send/receive the HttpOnly refresh-token cookie
 })
 
