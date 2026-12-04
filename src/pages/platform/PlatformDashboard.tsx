@@ -9,6 +9,7 @@ import { StatCard } from '@/components/reports/ReportPrimitives'
 import { CreateRestaurantDialog } from '@/components/platform/CreateRestaurantDialog'
 import { usePlatformRestaurants, useUpdateRestaurantStatus } from '@/hooks/usePlatform'
 import type { PlatformRestaurant } from '@/types/platform'
+import { toast, getErrorMessage } from '@/lib/toast'
 
 function formatDate(value: string) {
   return new Date(value).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
@@ -29,6 +30,9 @@ export default function PlatformDashboard() {
     setPendingId(restaurant.id)
     try {
       await updateStatus.mutateAsync({ id: restaurant.id, isActive: !restaurant.isActive })
+      toast.success(restaurant.isActive ? 'Restaurant deactivated' : 'Restaurant reactivated')
+    } catch (err) {
+      toast.error(getErrorMessage(err))
     } finally {
       setPendingId(null)
     }

@@ -3,6 +3,7 @@ import { useForm, useFieldArray } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { isAxiosError } from 'axios'
 import { Loader2, Plus, Trash2 } from 'lucide-react'
+import { toast } from '@/lib/toast'
 import {
   Dialog,
   DialogContent,
@@ -59,10 +60,12 @@ export function PurchaseOrderFormDialog({
         expectedDate: values.expectedDate || null,
         items: values.items,
       })
+      toast.success('Purchase order created')
       onOpenChange(false)
     } catch (err) {
       const message = isAxiosError(err) ? err.response?.data?.error?.message : 'Something went wrong.'
       form.setError('supplierId', { message })
+      toast.error(message)
     }
   }
 

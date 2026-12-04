@@ -3,6 +3,7 @@ import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { isAxiosError } from 'axios'
 import { Loader2 } from 'lucide-react'
+import { toast } from '@/lib/toast'
 import {
   Dialog,
   DialogContent,
@@ -58,13 +59,16 @@ export function CategoryFormDialog({
     try {
       if (isEditing && category) {
         await updateCategory.mutateAsync({ categoryId: category.id, payload })
+        toast.success('Category updated')
       } else {
         await createCategory.mutateAsync(payload)
+        toast.success('Category created')
       }
       onOpenChange(false)
     } catch (err) {
       const message = isAxiosError(err) ? err.response?.data?.error?.message : undefined
       form.setError('name', { message: message ?? 'Something went wrong. Please try again.' })
+      toast.error(message ?? 'Something went wrong. Please try again.')
     }
   }
 

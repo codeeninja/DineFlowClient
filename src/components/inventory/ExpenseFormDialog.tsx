@@ -3,6 +3,7 @@ import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { isAxiosError } from 'axios'
 import { Loader2 } from 'lucide-react'
+import { toast } from '@/lib/toast'
 import {
   Dialog,
   DialogContent,
@@ -76,13 +77,16 @@ export function ExpenseFormDialog({
       }
       if (isEditing && expense) {
         await updateExpense.mutateAsync({ expenseId: expense.id, payload })
+        toast.success('Expense updated')
       } else {
         await createExpense.mutateAsync(payload)
+        toast.success('Expense added')
       }
       onOpenChange(false)
     } catch (err) {
       const message = isAxiosError(err) ? err.response?.data?.error?.message : undefined
       form.setError('title', { message: message ?? 'Something went wrong. Please try again.' })
+      toast.error(message ?? 'Something went wrong. Please try again.')
     }
   }
 

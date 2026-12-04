@@ -17,6 +17,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { PageHeader } from '@/components/dashboard/PageHeader'
 import { NoAccessState } from '@/components/dashboard/NoAccessState'
 import { cn } from '@/lib/utils'
+import { toast, getErrorMessage } from '@/lib/toast'
 import { useCurrentRestaurant } from '@/store/authStore'
 import { useCanManageInventory, useCanViewInventory } from '@/hooks/useInventoryPermissions'
 import {
@@ -192,7 +193,12 @@ export default function InventoryPage() {
                           variant="ghost"
                           size="sm"
                           className="text-destructive"
-                          onClick={() => deleteIngredient.mutate(ingredient.id)}
+                          onClick={() =>
+                            deleteIngredient.mutate(ingredient.id, {
+                              onSuccess: () => toast.success('Ingredient deleted'),
+                              onError: (err) => toast.error(getErrorMessage(err)),
+                            })
+                          }
                         >
                           Delete
                         </Button>
@@ -246,7 +252,12 @@ export default function InventoryPage() {
                           variant="ghost"
                           size="sm"
                           className="text-destructive"
-                          onClick={() => deleteSupplier.mutate(supplier.id)}
+                          onClick={() =>
+                            deleteSupplier.mutate(supplier.id, {
+                              onSuccess: () => toast.success('Supplier deleted'),
+                              onError: (err) => toast.error(getErrorMessage(err)),
+                            })
+                          }
                         >
                           Delete
                         </Button>
@@ -302,7 +313,15 @@ export default function InventoryPage() {
                             <>
                               <Button
                                 size="sm"
-                                onClick={() => updatePoStatus.mutate({ poId: po.id, status: 'ordered' })}
+                                onClick={() =>
+                                  updatePoStatus.mutate(
+                                    { poId: po.id, status: 'ordered' },
+                                    {
+                                      onSuccess: () => toast.success('Purchase order marked as ordered'),
+                                      onError: (err) => toast.error(getErrorMessage(err)),
+                                    },
+                                  )
+                                }
                               >
                                 Mark ordered
                               </Button>
@@ -310,7 +329,15 @@ export default function InventoryPage() {
                                 variant="ghost"
                                 size="sm"
                                 className="text-destructive"
-                                onClick={() => updatePoStatus.mutate({ poId: po.id, status: 'cancelled' })}
+                                onClick={() =>
+                                  updatePoStatus.mutate(
+                                    { poId: po.id, status: 'cancelled' },
+                                    {
+                                      onSuccess: () => toast.success('Purchase order cancelled'),
+                                      onError: (err) => toast.error(getErrorMessage(err)),
+                                    },
+                                  )
+                                }
                               >
                                 Cancel
                               </Button>
@@ -318,14 +345,30 @@ export default function InventoryPage() {
                           )}
                           {po.status === 'ordered' && (
                             <>
-                              <Button size="sm" onClick={() => receivePo.mutate(po.id)}>
+                              <Button
+                                size="sm"
+                                onClick={() =>
+                                  receivePo.mutate(po.id, {
+                                    onSuccess: () => toast.success('Purchase order received'),
+                                    onError: (err) => toast.error(getErrorMessage(err)),
+                                  })
+                                }
+                              >
                                 Mark received
                               </Button>
                               <Button
                                 variant="ghost"
                                 size="sm"
                                 className="text-destructive"
-                                onClick={() => updatePoStatus.mutate({ poId: po.id, status: 'cancelled' })}
+                                onClick={() =>
+                                  updatePoStatus.mutate(
+                                    { poId: po.id, status: 'cancelled' },
+                                    {
+                                      onSuccess: () => toast.success('Purchase order cancelled'),
+                                      onError: (err) => toast.error(getErrorMessage(err)),
+                                    },
+                                  )
+                                }
                               >
                                 Cancel
                               </Button>
@@ -391,7 +434,12 @@ export default function InventoryPage() {
                           variant="ghost"
                           size="sm"
                           className="text-destructive"
-                          onClick={() => deleteExpense.mutate(expense.id)}
+                          onClick={() =>
+                            deleteExpense.mutate(expense.id, {
+                              onSuccess: () => toast.success('Expense deleted'),
+                              onError: (err) => toast.error(getErrorMessage(err)),
+                            })
+                          }
                         >
                           Delete
                         </Button>

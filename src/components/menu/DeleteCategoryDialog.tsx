@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button'
 import { Select } from '@/components/ui/select'
 import { Label } from '@/components/ui/label'
 import { useDeleteCategory } from '@/hooks/useCategories'
+import { toast, getErrorMessage } from '@/lib/toast'
 import type { Category } from '@/types/menu'
 
 /**
@@ -43,14 +44,19 @@ export function DeleteCategoryDialog({
 
   async function handleConfirm() {
     if (!category) return
-    if (hasItems && mode === 'reassign') {
-      await deleteCategory.mutateAsync({ categoryId: category.id, reassignTo: reassignTo || undefined });
-    } else if (hasItems && mode === 'force') {
-      await deleteCategory.mutateAsync({ categoryId: category.id, force: true });
-    } else {
-      await deleteCategory.mutateAsync({ categoryId: category.id });
+    try {
+      if (hasItems && mode === 'reassign') {
+        await deleteCategory.mutateAsync({ categoryId: category.id, reassignTo: reassignTo || undefined })
+      } else if (hasItems && mode === 'force') {
+        await deleteCategory.mutateAsync({ categoryId: category.id, force: true })
+      } else {
+        await deleteCategory.mutateAsync({ categoryId: category.id })
+      }
+      toast.success('Category deleted')
+      onOpenChange(false)
+    } catch (err) {
+      toast.error(getErrorMessage(err))
     }
-    onOpenChange(false)
   }
 
   return (

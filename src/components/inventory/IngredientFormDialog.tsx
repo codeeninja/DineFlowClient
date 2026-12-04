@@ -3,6 +3,7 @@ import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { isAxiosError } from 'axios'
 import { Loader2 } from 'lucide-react'
+import { toast } from '@/lib/toast'
 import {
   Dialog,
   DialogContent,
@@ -71,6 +72,7 @@ export function IngredientFormDialog({
             supplierId: values.supplierId || null,
           },
         })
+        toast.success('Ingredient updated')
       } else {
         await createIngredient.mutateAsync({
           name: values.name,
@@ -80,11 +82,13 @@ export function IngredientFormDialog({
           costPerUnit: values.costPerUnit ?? null,
           supplierId: values.supplierId || null,
         })
+        toast.success('Ingredient added')
       }
       onOpenChange(false)
     } catch (err) {
       const message = isAxiosError(err) ? err.response?.data?.error?.message : undefined
       form.setError('name', { message: message ?? 'Something went wrong. Please try again.' })
+      toast.error(message ?? 'Something went wrong. Please try again.')
     }
   }
 

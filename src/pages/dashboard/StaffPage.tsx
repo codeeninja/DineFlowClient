@@ -13,6 +13,7 @@ import { useStaffList, useUpdateStaffMember } from '@/hooks/useStaff'
 import { useCanManageStaff } from '@/hooks/useStaffPermissions'
 import { useCurrentRestaurant } from '@/store/authStore'
 import { STAFF_ROLE_OPTIONS } from '@/validation/staffSchemas'
+import { toast, getErrorMessage } from '@/lib/toast'
 import type { StaffMember } from '@/types/auth'
 
 function initials(name: string) {
@@ -39,6 +40,9 @@ export default function StaffPage() {
     setPendingUserId(member.user.id)
     try {
       await updateStaff.mutateAsync({ userId: member.user.id, payload: { roleName } })
+      toast.success('Staff role updated')
+    } catch (err) {
+      toast.error(getErrorMessage(err))
     } finally {
       setPendingUserId(null)
     }
@@ -54,6 +58,9 @@ export default function StaffPage() {
     setPendingUserId(member.user.id)
     try {
       await updateStaff.mutateAsync({ userId: member.user.id, payload: { isActive: !member.isActive } })
+      toast.success(member.isActive ? 'Staff member deactivated' : 'Staff member reactivated')
+    } catch (err) {
+      toast.error(getErrorMessage(err))
     } finally {
       setPendingUserId(null)
     }

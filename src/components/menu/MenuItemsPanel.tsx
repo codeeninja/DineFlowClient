@@ -8,6 +8,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { MenuItemRow } from '@/components/menu/MenuItemRow'
 import { MenuItemFormDialog } from '@/components/menu/MenuItemFormDialog'
 import { useDeleteMenuItem, useMenuItems, useSetMenuItemAvailability } from '@/hooks/useMenuItems'
+import { toast, getErrorMessage } from '@/lib/toast'
 import type { Category } from '@/types/menu'
 
 export function MenuItemsPanel({
@@ -57,6 +58,9 @@ export function MenuItemsPanel({
     setPendingDeleteId(itemId)
     try {
       await deleteItem.mutateAsync(itemId)
+      toast.success('Menu item deleted')
+    } catch (err) {
+      toast.error(getErrorMessage(err))
     } finally {
       setPendingDeleteId(null)
     }
@@ -112,7 +116,15 @@ export function MenuItemsPanel({
             canManage={canManage}
             onEdit={() => openEdit(item.id)}
             onDelete={() => confirmDelete(item.id)}
-            onToggleAvailability={(isAvailable) => setAvailability.mutate({ itemId: item.id, isAvailable })}
+            onToggleAvailability={(isAvailable) =>
+              setAvailability.mutate(
+                { itemId: item.id, isAvailable },
+                {
+                  onSuccess: () => toast.success(isAvailable ? 'Item marked available' : 'Item marked unavailable'),
+                  onError: (err) => toast.error(getErrorMessage(err)),
+                },
+              )
+            }
             togglingAvailability={setAvailability.isPending && setAvailability.variables?.itemId === item.id}
           />
         ))}

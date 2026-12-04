@@ -3,6 +3,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Switch } from '@/components/ui/switch'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
+import { toast, getErrorMessage } from '@/lib/toast'
 import { usePaymentMethods, useUpdatePaymentMethod } from '@/hooks/useSettings'
 import type { SettingsPaymentMethodKey } from '@/types/settings'
 
@@ -40,8 +41,17 @@ export function PaymentMethodsList({ restaurantId, canManage }: { restaurantId: 
     if (indexB < 0 || indexB >= sorted.length) return
     const a = sorted[indexA]
     const b = sorted[indexB]
-    updateMethod.mutate({ paymentMethodId: a.id, payload: { displayOrder: b.displayOrder } })
-    updateMethod.mutate({ paymentMethodId: b.id, payload: { displayOrder: a.displayOrder } })
+    updateMethod.mutate(
+      { paymentMethodId: a.id, payload: { displayOrder: b.displayOrder } },
+      { onError: (err) => toast.error(getErrorMessage(err)) },
+    )
+    updateMethod.mutate(
+      { paymentMethodId: b.id, payload: { displayOrder: a.displayOrder } },
+      {
+        onSuccess: () => toast.success('Payment method order updated'),
+        onError: (err) => toast.error(getErrorMessage(err)),
+      },
+    )
   }
 
   return (
@@ -86,7 +96,14 @@ export function PaymentMethodsList({ restaurantId, canManage }: { restaurantId: 
                   checked={method.isEnabled}
                   disabled={!canManage || updateMethod.isPending}
                   onCheckedChange={(checked) =>
-                    updateMethod.mutate({ paymentMethodId: method.id, payload: { isEnabled: checked } })
+                    updateMethod.mutate(
+                      { paymentMethodId: method.id, payload: { isEnabled: checked } },
+                      {
+                        onSuccess: () =>
+                          toast.success(`${METHOD_LABELS[method.method]} ${checked ? 'enabled' : 'disabled'}`),
+                        onError: (err) => toast.error(getErrorMessage(err)),
+                      },
+                    )
                   }
                 />
               </div>

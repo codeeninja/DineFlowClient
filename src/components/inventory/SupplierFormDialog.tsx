@@ -3,6 +3,7 @@ import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { isAxiosError } from 'axios'
 import { Loader2 } from 'lucide-react'
+import { toast } from '@/lib/toast'
 import {
   Dialog,
   DialogContent,
@@ -64,13 +65,16 @@ export function SupplierFormDialog({
       }
       if (isEditing && supplier) {
         await updateSupplier.mutateAsync({ supplierId: supplier.id, payload })
+        toast.success('Supplier updated')
       } else {
         await createSupplier.mutateAsync(payload)
+        toast.success('Supplier added')
       }
       onOpenChange(false)
     } catch (err) {
       const message = isAxiosError(err) ? err.response?.data?.error?.message : undefined
       form.setError('name', { message: message ?? 'Something went wrong. Please try again.' })
+      toast.error(message ?? 'Something went wrong. Please try again.')
     }
   }
 

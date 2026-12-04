@@ -3,6 +3,7 @@ import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { isAxiosError } from 'axios'
 import { Loader2 } from 'lucide-react'
+import { toast } from '@/lib/toast'
 import {
   Dialog,
   DialogContent,
@@ -51,13 +52,16 @@ export function FloorFormDialog({
     try {
       if (isEditing && floor) {
         await updateFloor.mutateAsync({ floorId: floor.id, payload: values })
+        toast.success('Floor updated')
       } else {
         await createFloor.mutateAsync(values)
+        toast.success('Floor added')
       }
       onOpenChange(false)
     } catch (err) {
       const message = isAxiosError(err) ? err.response?.data?.error?.message : undefined
       form.setError('name', { message: message ?? 'Something went wrong. Please try again.' })
+      toast.error(message ?? 'Something went wrong. Please try again.')
     }
   }
 

@@ -1,4 +1,5 @@
 import { Navigate, Route, Routes } from 'react-router-dom'
+import { Toaster } from 'sonner'
 import { ProtectedRoute, PublicOnlyRoute, SuperAdminRoute } from '@/components/auth/ProtectedRoute'
 import { DashboardLayout } from '@/components/layout/DashboardLayout'
 import { PlatformLayout } from '@/components/layout/PlatformLayout'
@@ -27,50 +28,53 @@ import PlatformDashboard from '@/pages/platform/PlatformDashboard'
 
 function App() {
   return (
-    <Routes>
-      <Route path="/" element={<Navigate to="/dashboard" replace />} />
+    <>
+      <Toaster position="bottom-right" richColors closeButton />
+      <Routes>
+        <Route path="/" element={<Navigate to="/dashboard" replace />} />
 
-      {/* Public QR-ordering entry point (/order/:qrToken) - no auth required,
-          scanned from a table's printed QR code. See TablesPage's QR code
-          generation and server/src/services/tableService.ts for the token. */}
-      <Route path="/order/:qrToken" element={<OrderStubPage />} />
+        {/* Public QR-ordering entry point (/order/:qrToken) - no auth required,
+            scanned from a table's printed QR code. See TablesPage's QR code
+            generation and server/src/services/tableService.ts for the token. */}
+        <Route path="/order/:qrToken" element={<OrderStubPage />} />
 
-      <Route element={<PublicOnlyRoute />}>
-        <Route path="/login" element={<LoginPage />} />
-        <Route path="/register" element={<RegisterPage />} />
-        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
-        <Route path="/reset-password" element={<ResetPasswordPage />} />
-      </Route>
-
-      <Route element={<ProtectedRoute />}>
-        <Route path="/dashboard" element={<DashboardLayout />}>
-          <Route index element={<DashboardHome />} />
-          <Route path="menu" element={<MenuPage />} />
-          <Route path="tables" element={<TablesPage />} />
-          <Route path="reservations" element={<ReservationsPage />} />
-          <Route path="orders" element={<OrdersPage />} />
-          <Route path="kitchen" element={<KitchenPage />} />
-          <Route path="billing" element={<BillingPage />} />
-          <Route path="inventory" element={<InventoryPage />} />
-          <Route path="customers" element={<CustomersPage />} />
-          <Route path="reports" element={<ReportsPage />} />
-          <Route path="staff" element={<StaffPage />} />
-          <Route path="settings" element={<SettingsPage />} />
+        <Route element={<PublicOnlyRoute />}>
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/register" element={<RegisterPage />} />
+          <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+          <Route path="/reset-password" element={<ResetPasswordPage />} />
         </Route>
-      </Route>
 
-      {/* Super Admin / Platform area - a super admin has no restaurant
-          membership at all, so it gets its own top-level layout and guard
-          (SuperAdminRoute), separate from the per-restaurant dashboard shell
-          above. See components/layout/PlatformLayout.tsx. */}
-      <Route element={<SuperAdminRoute />}>
-        <Route path="/platform" element={<PlatformLayout />}>
-          <Route index element={<PlatformDashboard />} />
+        <Route element={<ProtectedRoute />}>
+          <Route path="/dashboard" element={<DashboardLayout />}>
+            <Route index element={<DashboardHome />} />
+            <Route path="menu" element={<MenuPage />} />
+            <Route path="tables" element={<TablesPage />} />
+            <Route path="reservations" element={<ReservationsPage />} />
+            <Route path="orders" element={<OrdersPage />} />
+            <Route path="kitchen" element={<KitchenPage />} />
+            <Route path="billing" element={<BillingPage />} />
+            <Route path="inventory" element={<InventoryPage />} />
+            <Route path="customers" element={<CustomersPage />} />
+            <Route path="reports" element={<ReportsPage />} />
+            <Route path="staff" element={<StaffPage />} />
+            <Route path="settings" element={<SettingsPage />} />
+          </Route>
         </Route>
-      </Route>
 
-      <Route path="*" element={<NotFoundPage />} />
-    </Routes>
+        {/* Super Admin / Platform area - a super admin has no restaurant
+            membership at all, so it gets its own top-level layout and guard
+            (SuperAdminRoute), separate from the per-restaurant dashboard shell
+            above. See components/layout/PlatformLayout.tsx. */}
+        <Route element={<SuperAdminRoute />}>
+          <Route path="/platform" element={<PlatformLayout />}>
+            <Route index element={<PlatformDashboard />} />
+          </Route>
+        </Route>
+
+        <Route path="*" element={<NotFoundPage />} />
+      </Routes>
+    </>
   )
 }
 

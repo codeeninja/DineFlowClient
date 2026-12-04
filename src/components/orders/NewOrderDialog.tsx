@@ -12,6 +12,7 @@ import {
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select } from '@/components/ui/select'
+import { toast, getErrorMessage } from '@/lib/toast'
 import { useMenuItems } from '@/hooks/useMenuItems'
 import { useTables } from '@/hooks/useTables'
 import { useCreateOrder } from '@/hooks/useOrders'
@@ -125,7 +126,13 @@ export function NewOrderDialog({
         // orderService.ts).
         idempotencyKey: crypto.randomUUID(),
       },
-      { onSuccess: () => resetAndClose() },
+      {
+        onSuccess: () => {
+          toast.success('Order created')
+          resetAndClose()
+        },
+        onError: (err) => toast.error(getErrorMessage(err, 'Could not place this order.')),
+      },
     )
   }
 

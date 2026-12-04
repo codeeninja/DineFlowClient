@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { isAxiosError } from 'axios'
 import { Loader2 } from 'lucide-react'
+import { toast } from '@/lib/toast'
 import {
   Dialog,
   DialogContent,
@@ -45,9 +46,11 @@ export function SeatReservationDialog({
       })
       onOpenChange(false)
       setSelectedTableId('')
+      toast.success('Reservation seated')
     } catch (err) {
       const message = isAxiosError(err) ? err.response?.data?.error?.message : undefined
       setError(message ?? 'Could not seat this reservation.')
+      toast.error(message ?? 'Could not seat this reservation.')
     }
   }
 

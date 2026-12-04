@@ -18,6 +18,7 @@ import {
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage, FormDescription } from '@/components/ui/form'
 import { createRestaurantSchema, type CreateRestaurantFormValues } from '@/validation/platformSchemas'
 import { useCreateRestaurant } from '@/hooks/usePlatform'
+import { toast } from '@/lib/toast'
 
 /** Generates a strong random password client-side purely as a convenience -
  * the super admin still reviews/can edit it before submitting. There is no
@@ -68,12 +69,14 @@ export function CreateRestaurantDialog() {
     try {
       await createRestaurant.mutateAsync(values)
       setCreated({ restaurantName: values.restaurantName, email: values.email, password: values.password })
+      toast.success('Restaurant created')
     } catch (err) {
-      if (isAxiosError(err) && err.response?.data?.error?.message) {
-        setServerError(err.response.data.error.message)
-      } else {
-        setServerError('Something went wrong. Please try again.')
-      }
+      const message =
+        isAxiosError(err) && err.response?.data?.error?.message
+          ? err.response.data.error.message
+          : 'Something went wrong. Please try again.'
+      setServerError(message)
+      toast.error(message)
     }
   }
 

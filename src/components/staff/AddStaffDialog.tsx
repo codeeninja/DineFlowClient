@@ -19,6 +19,7 @@ import {
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage, FormDescription } from '@/components/ui/form'
 import { createStaffSchema, STAFF_ROLE_OPTIONS, type CreateStaffFormValues } from '@/validation/staffSchemas'
 import { useAddStaffMember } from '@/hooks/useStaff'
+import { toast } from '@/lib/toast'
 
 /** Generates a strong random password client-side purely as a convenience -
  * the owner still reviews/can edit it before submitting. Mirrors the exact
@@ -63,13 +64,15 @@ export function AddStaffDialog({ restaurantId }: { restaurantId: string }) {
     setServerError(null)
     try {
       await addStaff.mutateAsync(values)
+      toast.success('Staff member added')
       handleOpenChange(false)
     } catch (err) {
-      if (isAxiosError(err) && err.response?.data?.error?.message) {
-        setServerError(err.response.data.error.message)
-      } else {
-        setServerError('Something went wrong. Please try again.')
-      }
+      const message =
+        isAxiosError(err) && err.response?.data?.error?.message
+          ? err.response.data.error.message
+          : 'Something went wrong. Please try again.'
+      setServerError(message)
+      toast.error(message)
     }
   }
 

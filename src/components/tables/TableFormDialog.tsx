@@ -3,6 +3,7 @@ import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { isAxiosError } from 'axios'
 import { Loader2 } from 'lucide-react'
+import { toast } from '@/lib/toast'
 import {
   Dialog,
   DialogContent,
@@ -60,13 +61,16 @@ export function TableFormDialog({
     try {
       if (isEditing && table) {
         await updateTable.mutateAsync({ tableId: table.id, payload: values })
+        toast.success('Table updated')
       } else {
         await createTable.mutateAsync(values)
+        toast.success('Table added')
       }
       onOpenChange(false)
     } catch (err) {
       const message = isAxiosError(err) ? err.response?.data?.error?.message : undefined
       form.setError('tableNumber', { message: message ?? 'Something went wrong. Please try again.' })
+      toast.error(message ?? 'Something went wrong. Please try again.')
     }
   }
 

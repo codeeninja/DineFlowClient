@@ -3,6 +3,7 @@ import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { isAxiosError } from 'axios'
 import { Loader2 } from 'lucide-react'
+import { toast } from '@/lib/toast'
 import {
   Dialog,
   DialogContent,
@@ -64,13 +65,16 @@ export function BranchFormDialog({
       }
       if (isEditing && branch) {
         await updateBranch.mutateAsync({ branchId: branch.id, payload })
+        toast.success('Branch updated')
       } else {
         await createBranch.mutateAsync(payload)
+        toast.success('Branch added')
       }
       onOpenChange(false)
     } catch (err) {
       const message = isAxiosError(err) ? err.response?.data?.error?.message : undefined
       form.setError('name', { message: message ?? 'Something went wrong. Please try again.' })
+      toast.error(message ?? 'Something went wrong. Please try again.')
     }
   }
 

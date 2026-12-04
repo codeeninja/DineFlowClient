@@ -22,6 +22,7 @@ import { VariantsManager } from '@/components/menu/VariantsManager'
 import { AddonsManager } from '@/components/menu/AddonsManager'
 import { menuItemFormSchema, type MenuItemFormValues } from '@/validation/menuSchemas'
 import { useCreateMenuItem, useGenerateMenuDescription, useUpdateMenuItem } from '@/hooks/useMenuItems'
+import { toast } from '@/lib/toast'
 import type { Category, MenuItem } from '@/types/menu'
 
 export function MenuItemFormDialog({
@@ -123,13 +124,16 @@ export function MenuItemFormDialog({
     try {
       if (isEditing && item) {
         await updateItem.mutateAsync({ itemId: item.id, payload })
+        toast.success('Menu item updated')
       } else {
         await createItem.mutateAsync(payload)
+        toast.success('Menu item created')
         onOpenChange(false)
       }
     } catch (err) {
       const message = isAxiosError(err) ? err.response?.data?.error?.message : undefined
       form.setError('name', { message: message ?? 'Something went wrong. Please try again.' })
+      toast.error(message ?? 'Something went wrong. Please try again.')
     }
   }
 

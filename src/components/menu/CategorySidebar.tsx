@@ -7,6 +7,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { CategoryFormDialog } from '@/components/menu/CategoryFormDialog'
 import { DeleteCategoryDialog } from '@/components/menu/DeleteCategoryDialog'
 import { useCategories, useReorderCategories } from '@/hooks/useCategories'
+import { toast, getErrorMessage } from '@/lib/toast'
 import type { Category } from '@/types/menu'
 
 export function CategorySidebar({
@@ -43,10 +44,16 @@ export function CategorySidebar({
     const index = sorted.findIndex((c) => c.id === category.id)
     const swapWith = sorted[index + direction]
     if (!swapWith) return
-    reorder.mutate([
-      { id: category.id, displayOrder: swapWith.displayOrder },
-      { id: swapWith.id, displayOrder: category.displayOrder },
-    ])
+    reorder.mutate(
+      [
+        { id: category.id, displayOrder: swapWith.displayOrder },
+        { id: swapWith.id, displayOrder: category.displayOrder },
+      ],
+      {
+        onSuccess: () => toast.success('Category order updated'),
+        onError: (err) => toast.error(getErrorMessage(err)),
+      },
+    )
   }
 
   return (

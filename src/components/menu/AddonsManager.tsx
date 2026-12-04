@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { addonFormSchema, type AddonFormValues } from '@/validation/menuSchemas'
 import { useAddAddon, useRemoveAddon, useUpdateAddon } from '@/hooks/useMenuItems'
+import { toast, getErrorMessage } from '@/lib/toast'
 import type { MenuItemAddon } from '@/types/menu'
 
 export function AddonsManager({
@@ -31,9 +32,14 @@ export function AddonsManager({
   })
 
   async function onSubmit(values: AddonFormValues) {
-    await addAddon.mutateAsync({ itemId, payload: values })
-    form.reset({ name: '', price: 0, isAvailable: true })
-    setAdding(false)
+    try {
+      await addAddon.mutateAsync({ itemId, payload: values })
+      toast.success('Add-on added')
+      form.reset({ name: '', price: 0, isAvailable: true })
+      setAdding(false)
+    } catch (err) {
+      toast.error(getErrorMessage(err))
+    }
   }
 
   return (
@@ -70,7 +76,15 @@ export function AddonsManager({
               <div className="flex items-center gap-2">
                 <Switch
                   checked={addon.isAvailable}
-                  onCheckedChange={(v) => updateAddon.mutate({ itemId, addonId: addon.id, payload: { isAvailable: v } })}
+                  onCheckedChange={(v) =>
+                    updateAddon.mutate(
+                      { itemId, addonId: addon.id, payload: { isAvailable: v } },
+                      {
+                        onSuccess: () => toast.success(v ? 'Add-on marked available' : 'Add-on marked unavailable'),
+                        onError: (err) => toast.error(getErrorMessage(err)),
+                      },
+                    )
+                  }
                 />
                 <Button
                   type="button"
@@ -78,7 +92,15 @@ export function AddonsManager({
                   size="icon"
                   className="h-7 w-7 text-destructive"
                   disabled={removeAddon.isPending}
-                  onClick={() => removeAddon.mutate({ itemId, addonId: addon.id })}
+                  onClick={() =>
+                    removeAddon.mutate(
+                      { itemId, addonId: addon.id },
+                      {
+                        onSuccess: () => toast.success('Add-on removed'),
+                        onError: (err) => toast.error(getErrorMessage(err)),
+                      },
+                    )
+                  }
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                 </Button>

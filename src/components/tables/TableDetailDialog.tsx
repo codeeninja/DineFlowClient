@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { isAxiosError } from 'axios'
 import { Loader2, QrCode, Trash2 } from 'lucide-react'
+import { toast } from '@/lib/toast'
 import {
   Dialog,
   DialogContent,
@@ -49,6 +50,7 @@ export function TableDetailDialog({
   function reportError(err: unknown, fallback: string) {
     const message = isAxiosError(err) ? err.response?.data?.error?.message : undefined
     setError(message ?? fallback)
+    toast.error(message ?? fallback)
   }
 
   async function handleOpenSession() {
@@ -56,6 +58,7 @@ export function TableDetailDialog({
     setError(null)
     try {
       await openSession.mutateAsync(table.id)
+      toast.success('Session opened')
     } catch (err) {
       reportError(err, 'Could not open a session on this table.')
     }
@@ -66,6 +69,7 @@ export function TableDetailDialog({
     setError(null)
     try {
       await closeSession.mutateAsync({ tableId: table.id, sessionId: activeSession.id })
+      toast.success('Session closed')
     } catch (err) {
       reportError(err, 'Could not close this session.')
     }
@@ -76,6 +80,7 @@ export function TableDetailDialog({
     setError(null)
     try {
       await updateStatus.mutateAsync({ tableId: table.id, status })
+      toast.success('Table status updated')
     } catch (err) {
       reportError(err, 'Could not update the table status.')
     }
@@ -87,6 +92,7 @@ export function TableDetailDialog({
     setError(null)
     try {
       await deleteTable.mutateAsync(table.id)
+      toast.success('Table deleted')
       onOpenChange(false)
     } catch (err) {
       reportError(err, 'Could not delete this table.')

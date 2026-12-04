@@ -3,6 +3,7 @@ import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { isAxiosError } from 'axios'
 import { Loader2 } from 'lucide-react'
+import { toast } from '@/lib/toast'
 import {
   Dialog,
   DialogContent,
@@ -94,6 +95,7 @@ export function ReservationFormDialog({
         await createReservation.mutateAsync(payload)
       }
       onOpenChange(false)
+      toast.success(isEditing ? 'Reservation updated' : 'Reservation created')
     } catch (err) {
       const status = isAxiosError(err) ? err.response?.status : undefined
       const message = isAxiosError(err) ? err.response?.data?.error?.message : undefined
@@ -102,6 +104,9 @@ export function ReservationFormDialog({
       } else {
         setConflictError(message ?? 'Something went wrong. Please try again.')
       }
+      toast.error(
+        message ?? (status === 409 ? 'This table is already booked for an overlapping time.' : 'Something went wrong. Please try again.'),
+      )
     }
   }
 

@@ -13,6 +13,7 @@ import { Card, CardContent } from '@/components/ui/card'
 import { Textarea } from '@/components/ui/textarea'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Separator } from '@/components/ui/separator'
+import { toast, getErrorMessage } from '@/lib/toast'
 import {
   useCustomerProfile,
   useCustomerOrders,
@@ -88,12 +89,22 @@ export function CustomerDetailDialog({
 
   async function saveNotes() {
     if (!customerId) return
-    await updateCustomer.mutateAsync({ customerId, payload: { notes: notes || null } })
+    try {
+      await updateCustomer.mutateAsync({ customerId, payload: { notes: notes || null } })
+      toast.success('Notes saved')
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Could not save these notes.'))
+    }
   }
 
   async function submitFeedback() {
-    await createFeedback.mutateAsync({ rating: feedbackRating, comment: feedbackComment || null })
-    setFeedbackComment('')
+    try {
+      await createFeedback.mutateAsync({ rating: feedbackRating, comment: feedbackComment || null })
+      setFeedbackComment('')
+      toast.success('Feedback added')
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Could not add this feedback.'))
+    }
   }
 
   const customer = profile.data?.customer

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Armchair, CalendarClock, Pencil, Plus, X } from 'lucide-react'
+import { toast, getErrorMessage } from '@/lib/toast'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -66,7 +67,12 @@ export default function ReservationsPage() {
 
   async function handleCancel(reservation: Reservation) {
     if (!window.confirm(`Cancel the reservation for ${reservation.customerName}?`)) return
-    await cancelReservation.mutateAsync(reservation.id)
+    try {
+      await cancelReservation.mutateAsync(reservation.id)
+      toast.success('Reservation cancelled')
+    } catch (err) {
+      toast.error(getErrorMessage(err))
+    }
   }
 
   const sorted = (reservations ?? [])

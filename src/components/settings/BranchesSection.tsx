@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { isAxiosError } from 'axios'
 import { Pencil, Plus, Star } from 'lucide-react'
+import { toast } from '@/lib/toast'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -22,9 +23,11 @@ export function BranchesSection({ restaurantId, canManage }: { restaurantId: str
     setDeleteError(null)
     try {
       await deleteBranch.mutateAsync(branch.id)
+      toast.success('Branch deleted')
     } catch (err) {
       const message = isAxiosError(err) ? (err.response?.data as { error?: { message?: string } })?.error?.message : undefined
       setDeleteError(message ?? 'Could not delete this branch.')
+      toast.error(message ?? 'Could not delete this branch.')
     }
   }
 

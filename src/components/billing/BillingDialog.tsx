@@ -15,6 +15,7 @@ import { Label } from '@/components/ui/label'
 import { Select } from '@/components/ui/select'
 import { Separator } from '@/components/ui/separator'
 import { Textarea } from '@/components/ui/textarea'
+import { toast } from '@/lib/toast'
 import {
   useGenerateInvoice,
   useInvoice,
@@ -67,7 +68,13 @@ export function BillingDialog({
       discountType && discountValue
         ? { discountType: discountType as DiscountType, discountValue: Number(discountValue) }
         : undefined
-    generateInvoice.mutate({ orderId: order.id, payload })
+    generateInvoice.mutate(
+      { orderId: order.id, payload },
+      {
+        onSuccess: () => toast.success('Bill generated'),
+        onError: (err) => toast.error(errorMessage(err, 'Could not generate the bill.')),
+      },
+    )
   }
 
   function handleRecordPayment() {
@@ -75,7 +82,13 @@ export function BillingDialog({
     if (!amount || amount <= 0) return
     recordPayment.mutate(
       { orderId: order.id, amount, method: paymentMethod },
-      { onSuccess: () => setPaymentAmount('') },
+      {
+        onSuccess: () => {
+          setPaymentAmount('')
+          toast.success('Payment recorded')
+        },
+        onError: (err) => toast.error(errorMessage(err, 'Could not record this payment.')),
+      },
     )
   }
 
@@ -89,7 +102,9 @@ export function BillingDialog({
           setRefundingPaymentId(null)
           setRefundAmount('')
           setRefundReason('')
+          toast.success('Refund processed')
         },
+        onError: (err) => toast.error(errorMessage(err, 'Could not process this refund.')),
       },
     )
   }

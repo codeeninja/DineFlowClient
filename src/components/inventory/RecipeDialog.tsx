@@ -4,6 +4,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { isAxiosError } from 'axios'
 import { Loader2, Plus, Trash2 } from 'lucide-react'
+import { toast } from '@/lib/toast'
 import {
   Dialog,
   DialogContent,
@@ -80,10 +81,12 @@ export function RecipeDialog({
   async function onSubmit(values: RecipeFormValues) {
     try {
       await setRecipe.mutateAsync(values.lines)
+      toast.success('Recipe saved')
       onOpenChange(false)
     } catch (err) {
       const message = isAxiosError(err) ? err.response?.data?.error?.message : 'Something went wrong.'
       form.setError('lines', { message })
+      toast.error(message)
     }
   }
 

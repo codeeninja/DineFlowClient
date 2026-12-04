@@ -8,6 +8,7 @@ import { Switch } from '@/components/ui/switch'
 import { Badge } from '@/components/ui/badge'
 import { variantFormSchema, type VariantFormValues } from '@/validation/menuSchemas'
 import { useAddVariant, useRemoveVariant, useUpdateVariant } from '@/hooks/useMenuItems'
+import { toast, getErrorMessage } from '@/lib/toast'
 import type { MenuItemVariant } from '@/types/menu'
 
 export function VariantsManager({
@@ -32,9 +33,14 @@ export function VariantsManager({
   })
 
   async function onSubmit(values: VariantFormValues) {
-    await addVariant.mutateAsync({ itemId, payload: values })
-    form.reset({ name: '', priceDelta: 0, isDefault: false })
-    setAdding(false)
+    try {
+      await addVariant.mutateAsync({ itemId, payload: values })
+      toast.success('Variant added')
+      form.reset({ name: '', priceDelta: 0, isDefault: false })
+      setAdding(false)
+    } catch (err) {
+      toast.error(getErrorMessage(err))
+    }
   }
 
   return (
@@ -80,7 +86,15 @@ export function VariantsManager({
                     variant="ghost"
                     size="sm"
                     disabled={updateVariant.isPending}
-                    onClick={() => updateVariant.mutate({ itemId, variantId: variant.id, payload: { isDefault: true } })}
+                    onClick={() =>
+                      updateVariant.mutate(
+                        { itemId, variantId: variant.id, payload: { isDefault: true } },
+                        {
+                          onSuccess: () => toast.success('Default variant updated'),
+                          onError: (err) => toast.error(getErrorMessage(err)),
+                        },
+                      )
+                    }
                   >
                     Make default
                   </Button>
@@ -91,7 +105,15 @@ export function VariantsManager({
                   size="icon"
                   className="h-7 w-7 text-destructive"
                   disabled={removeVariant.isPending}
-                  onClick={() => removeVariant.mutate({ itemId, variantId: variant.id })}
+                  onClick={() =>
+                    removeVariant.mutate(
+                      { itemId, variantId: variant.id },
+                      {
+                        onSuccess: () => toast.success('Variant removed'),
+                        onError: (err) => toast.error(getErrorMessage(err)),
+                      },
+                    )
+                  }
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                 </Button>

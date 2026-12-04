@@ -6,6 +6,7 @@ import { PageHeader } from '@/components/dashboard/PageHeader'
 import { NoAccessState } from '@/components/dashboard/NoAccessState'
 import { OrderTicketCard } from '@/components/kitchen/OrderTicketCard'
 import { CancelOrderDialog } from '@/components/kitchen/CancelOrderDialog'
+import { toast, getErrorMessage } from '@/lib/toast'
 import { useOrders, useOrdersRealtime, useUpdateOrderStatus, useUpdateItemKitchenStatus } from '@/hooks/useOrders'
 import { useCanManageKitchen, useCanManageOrders, useCanViewOrders } from '@/hooks/useOrderPermissions'
 import { useCurrentRestaurant } from '@/store/authStore'
@@ -51,18 +52,36 @@ export default function KitchenPage() {
   }))
 
   function handleAdvanceOrder(orderId: string, status: OrderStatus) {
-    updateStatus.mutate({ orderId, status })
+    updateStatus.mutate(
+      { orderId, status },
+      {
+        onSuccess: () => toast.success(`Order marked as ${status}`),
+        onError: (err) => toast.error(getErrorMessage(err, 'Could not update the order status.')),
+      },
+    )
   }
 
   function handleAdvanceItem(orderId: string, itemId: string, kitchenStatus: ItemKitchenStatus) {
-    updateItemStatus.mutate({ orderId, itemId, kitchenStatus })
+    updateItemStatus.mutate(
+      { orderId, itemId, kitchenStatus },
+      {
+        onSuccess: () => toast.success(`Item marked as ${kitchenStatus}`),
+        onError: (err) => toast.error(getErrorMessage(err, 'Could not update the item status.')),
+      },
+    )
   }
 
   function handleConfirmCancel(reason: string) {
     if (!cancelTarget) return
     updateStatus.mutate(
       { orderId: cancelTarget.id, status: 'cancelled', cancelReason: reason },
-      { onSuccess: () => setCancelTarget(null) },
+      {
+        onSuccess: () => {
+          toast.success('Order cancelled')
+          setCancelTarget(null)
+        },
+        onError: (err) => toast.error(getErrorMessage(err, 'Could not cancel this order.')),
+      },
     )
   }
 
