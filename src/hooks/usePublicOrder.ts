@@ -164,6 +164,29 @@ export function useParticipantRoster(qrToken: string | undefined, participantTok
 }
 
 /**
+ * Every order placed so far at this table's session, oldest first - fixes a
+ * real bug where placing a second order made the app forget about the first
+ * one (it only ever tracked a single "most recently placed" order id). The
+ * query key is `['public-group-orders', tableSessionId, ...]` so
+ * `useTableSessionLive`'s existing `session:orderAdded` invalidation (which
+ * only ever targeted the `tableSessionId` prefix) now actually has a query to
+ * invalidate. `refetchInterval` is the same polling-fallback pattern already
+ * used by `usePublicOrderStatus` for this customer-facing status view.
+ */
+export function useSessionOrders(
+  qrToken: string | undefined,
+  tableSessionId: string | undefined,
+  participantToken: string | undefined,
+) {
+  return useQuery({
+    queryKey: ['public-group-orders', tableSessionId, participantToken],
+    queryFn: () => groupOrderApi.getSessionOrders(qrToken!, participantToken!).then((res) => res.data),
+    enabled: !!qrToken && !!tableSessionId && !!participantToken,
+    refetchInterval: 8000,
+  })
+}
+
+/**
  * Joins this table session's shared real-time room (see
  * server/src/realtime/socket.ts's `session:subscribe`) and invalidates the
  * roster + table-info queries whenever another participant joins or any

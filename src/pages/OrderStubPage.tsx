@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
+import { useQueryClient } from '@tanstack/react-query'
 import { Minus, Plus, ShoppingBag, Trash2, UtensilsCrossed } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -18,7 +19,7 @@ import {
   useQuickJoinOrStart,
   usePlacePublicOrder,
   usePublicMenu,
-  usePublicOrderStatus,
+  useSessionOrders,
   usePublicTableInfo,
   useTableSessionLive,
 } from '@/hooks/usePublicOrder'
@@ -36,8 +37,8 @@ const STATUS_STEPS: { status: OrderStatus; label: string }[] = [
   { status: 'served', label: 'Served' },
 ]
 
-function orderIdStorageKey(qrToken: string) {
-  return `dineflow:order:${qrToken}`
+function hasOrderedStorageKey(qrToken: string) {
+  return `dineflow:hasOrdered:${qrToken}`
 }
 
 /**
@@ -53,10 +54,11 @@ function orderIdStorageKey(qrToken: string) {
 export default function OrderStubPage() {
   const { qrToken } = useParams<{ qrToken: string }>()
   const [step, setStep] = useState<Step>('menu')
-  const [placedOrderId, setPlacedOrderId] = useState<string | undefined>(
-    qrToken ? sessionStorage.getItem(orderIdStorageKey(qrToken)) ?? undefined : undefined,
+  const [hasPlacedOrder, setHasPlacedOrder] = useState<boolean>(
+    qrToken ? sessionStorage.getItem(hasOrderedStorageKey(qrToken)) === '1' : false,
   )
   const idempotencyKeyRef = useRef<string>(crypto.randomUUID())
+  const queryClient = useQueryClient()
 
   const lines = useCartStore((s) => s.lines)
   const removeLine = useCartStore((s) => s.removeLine)
@@ -66,13 +68,15 @@ export default function OrderStubPage() {
   const { data: tableInfo, isLoading: tableLoading, isError: tableError } = usePublicTableInfo(qrToken)
   const { data: menu, isLoading: menuLoading } = usePublicMenu(tableInfo?.restaurant.id)
   const placeOrder = usePlacePublicOrder(qrToken)
-  const orderStatus = usePublicOrderStatus(placedOrderId)
 
   const stored = qrToken ? readStoredParticipant(qrToken) : null
   const myParticipant = tableInfo?.yourParticipant ?? null
   const participantToken = myParticipant ? stored?.participantToken : undefined
+  const tableSessionId = myParticipant ? tableInfo?.activeSession?.tableSessionId : undefined
 
-  useTableSessionLive(myParticipant ? tableInfo?.activeSession?.tableSessionId : undefined, participantToken)
+  const sessionOrders = useSessionOrders(qrToken, tableSessionId, participantToken)
+
+  useTableSessionLive(tableSessionId, participantToken)
 
   // Default, frictionless path: as soon as the table resolves and this
   // device isn't already a verified participant, join/open the session
@@ -93,13 +97,15 @@ export default function OrderStubPage() {
     // UI instead of silently retrying a dead token forever.
     if (qrToken && stored && tableInfo && !tableInfo.yourParticipant) {
       clearStoredParticipant(qrToken)
+      sessionStorage.removeItem(hasOrderedStorageKey(qrToken))
+      setHasPlacedOrder(false)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [qrToken, tableInfo])
 
   useEffect(() => {
-    if (placedOrderId) setStep('status')
-  }, [placedOrderId])
+    if (hasPlacedOrder) setStep('status')
+  }, [hasPlacedOrder])
 
   const total = useMemo(() => cartTotal(lines), [lines])
 
@@ -219,10 +225,15 @@ export default function OrderStubPage() {
     )
   }
 
-  const tableSessionId = tableInfo.activeSession?.tableSessionId
+  if (step === 'status' && hasPlacedOrder) {
+    const orders = sessionOrders.data?.orders ?? []
+    // Newest first - the order the customer just placed is what they care
+    // about seeing confirmed; every earlier order stays listed below it
+    // instead of disappearing (the bug this view fixes).
+    const ordersNewestFirst = [...orders].reverse()
+    const activeOrders = orders.filter((o) => o.status !== 'cancelled')
+    const runningTotal = activeOrders.reduce((sum, o) => sum + o.totalAmount, 0)
 
-  if (step === 'status' && placedOrderId) {
-    const order = orderStatus.data
     return (
       <PublicShell stickyRef={stickyRef} restaurantName={tableInfo.restaurant.name} tableNumber={tableInfo.table.tableNumber}>
         <div className="space-y-4">
@@ -235,61 +246,74 @@ export default function OrderStubPage() {
             />
           )}
 
-          {orderStatus.isLoading && !order ? (
+          {sessionOrders.isLoading && orders.length === 0 ? (
             <Skeleton className="h-64 w-full" />
-          ) : order ? (
+          ) : orders.length > 0 ? (
             <>
-              <Card className="overflow-hidden">
-                <CardHeader className="space-y-2 pb-4">
-                  <div className="flex items-center justify-between gap-2">
-                    <CardTitle className="font-mono text-lg">{order.orderNumber}</CardTitle>
-                    <Badge variant={order.status === 'cancelled' ? 'destructive' : 'accent'} className="capitalize">
-                      {order.status}
-                    </Badge>
-                  </div>
-                  <CardDescription>
-                    Table {tableInfo.table.tableNumber}
-                    {order.participantName ? ` · Ordered by ${order.participantName}` : ''}
-                  </CardDescription>
-                </CardHeader>
-                <CardContent className="space-y-4">
-                  {order.status === 'cancelled' ? (
-                    <p className="rounded-lg bg-destructive/10 p-3 text-sm text-destructive">
-                      This order was cancelled{order.cancelReason ? `: ${order.cancelReason}` : '.'}
-                    </p>
-                  ) : (
-                    <div className="rounded-xl bg-secondary/40 p-3.5 pb-2">
-                      <StatusStepper steps={STATUS_STEPS} currentStatus={order.status} />
-                    </div>
-                  )}
+              {activeOrders.length > 1 && (
+                <Card className="bg-secondary/40">
+                  <CardContent className="flex items-center justify-between p-4">
+                    <span className="text-sm font-medium text-muted-foreground">
+                      Table total · {activeOrders.length} orders
+                    </span>
+                    <span className="text-lg font-bold">₹{runningTotal.toFixed(2)}</span>
+                  </CardContent>
+                </Card>
+              )}
 
-                  <div className="space-y-2 divide-y divide-border/60 border-t border-border/60 pt-3 text-sm">
-                    {order.items.map((item) => (
-                      <div key={item.id} className="flex justify-between gap-2 pt-2 first:pt-0">
-                        <span>
-                          <span className="font-medium">{item.quantity}x</span> {item.itemNameSnapshot}
-                          {item.variantNameSnapshot ? ` (${item.variantNameSnapshot})` : ''}
-                        </span>
-                        <span className="shrink-0 font-medium">₹{item.lineTotal.toFixed(2)}</span>
+              {ordersNewestFirst.map((order) => (
+                <Card key={order.id} className="overflow-hidden">
+                  <CardHeader className="space-y-2 pb-4">
+                    <div className="flex items-center justify-between gap-2">
+                      <CardTitle className="font-mono text-lg">{order.orderNumber}</CardTitle>
+                      <Badge variant={order.status === 'cancelled' ? 'destructive' : 'accent'} className="capitalize">
+                        {order.status}
+                      </Badge>
+                    </div>
+                    <CardDescription>
+                      Table {tableInfo.table.tableNumber}
+                      {order.participantName ? ` · Ordered by ${order.participantName}` : ''}
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent className="space-y-4">
+                    {order.status === 'cancelled' ? (
+                      <p className="rounded-lg bg-destructive/10 p-3 text-sm text-destructive">
+                        This order was cancelled{order.cancelReason ? `: ${order.cancelReason}` : '.'}
+                      </p>
+                    ) : (
+                      <div className="rounded-xl bg-secondary/40 p-3.5 pb-2">
+                        <StatusStepper steps={STATUS_STEPS} currentStatus={order.status} />
                       </div>
-                    ))}
-                  </div>
-                  <div className="space-y-1 border-t border-border/60 pt-3 text-sm">
-                    <div className="flex justify-between text-muted-foreground">
-                      <span>Subtotal</span>
-                      <span>₹{order.subtotal.toFixed(2)}</span>
+                    )}
+
+                    <div className="space-y-2 divide-y divide-border/60 border-t border-border/60 pt-3 text-sm">
+                      {order.items.map((item) => (
+                        <div key={item.id} className="flex justify-between gap-2 pt-2 first:pt-0">
+                          <span>
+                            <span className="font-medium">{item.quantity}x</span> {item.itemNameSnapshot}
+                            {item.variantNameSnapshot ? ` (${item.variantNameSnapshot})` : ''}
+                          </span>
+                          <span className="shrink-0 font-medium">₹{item.lineTotal.toFixed(2)}</span>
+                        </div>
+                      ))}
                     </div>
-                    <div className="flex justify-between text-muted-foreground">
-                      <span>Tax</span>
-                      <span>₹{order.taxAmount.toFixed(2)}</span>
+                    <div className="space-y-1 border-t border-border/60 pt-3 text-sm">
+                      <div className="flex justify-between text-muted-foreground">
+                        <span>Subtotal</span>
+                        <span>₹{order.subtotal.toFixed(2)}</span>
+                      </div>
+                      <div className="flex justify-between text-muted-foreground">
+                        <span>Tax</span>
+                        <span>₹{order.taxAmount.toFixed(2)}</span>
+                      </div>
+                      <div className="flex justify-between pt-1 text-base font-bold text-foreground">
+                        <span>Total</span>
+                        <span>₹{order.totalAmount.toFixed(2)}</span>
+                      </div>
                     </div>
-                    <div className="flex justify-between pt-1 text-base font-bold text-foreground">
-                      <span>Total</span>
-                      <span>₹{order.totalAmount.toFixed(2)}</span>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
+                  </CardContent>
+                </Card>
+              ))}
 
               <Button
                 variant="outline"
@@ -303,7 +327,7 @@ export default function OrderStubPage() {
               </Button>
             </>
           ) : (
-            <p className="text-sm text-muted-foreground">Could not load this order.</p>
+            <p className="text-sm text-muted-foreground">Could not load your orders.</p>
           )}
         </div>
       </PublicShell>
@@ -434,10 +458,14 @@ export default function OrderStubPage() {
                     idempotencyKey: idempotencyKeyRef.current,
                   },
                   {
-                    onSuccess: (order) => {
+                    onSuccess: () => {
                       clearCart()
-                      sessionStorage.setItem(orderIdStorageKey(qrToken), order.id)
-                      setPlacedOrderId(order.id)
+                      sessionStorage.setItem(hasOrderedStorageKey(qrToken), '1')
+                      setHasPlacedOrder(true)
+                      setStep('status')
+                      if (tableSessionId) {
+                        queryClient.invalidateQueries({ queryKey: ['public-group-orders', tableSessionId] })
+                      }
                     },
                   },
                 )

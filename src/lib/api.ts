@@ -461,6 +461,10 @@ export const groupOrderApi = {
     apiClient.get<ParticipantRosterResponse>(`/public/tables/${qrToken}/group/participants`, {
       params: { participantToken },
     }),
+  getSessionOrders: (qrToken: string, participantToken: string) =>
+    apiClient.get<{ tableSessionId: string; orders: Order[] }>(`/public/tables/${qrToken}/group/orders`, {
+      params: { participantToken },
+    }),
 }
 
 // ---------------------------------------------------------------------------
