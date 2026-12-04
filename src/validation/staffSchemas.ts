@@ -26,7 +26,7 @@ export const createStaffSchema = z.object({
   email: z.string().trim().email('Enter a valid email address').max(255),
   password: passwordSchema,
   roleName: z.enum(['manager', 'cashier', 'kitchen_staff', 'waiter'], {
-    errorMap: () => ({ message: 'Select a role' }),
+    error: 'Select a role',
   }),
 })
 export type CreateStaffFormValues = z.infer<typeof createStaffSchema>
