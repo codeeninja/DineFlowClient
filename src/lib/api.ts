@@ -52,6 +52,7 @@ import type {
   CustomerListResponse,
   CustomerOrdersResponse,
   CustomerProfileResponse,
+  RestaurantFeedbackRow,
   UpdateCustomerInput,
 } from '@/types/customers'
 import type {
@@ -497,6 +498,8 @@ export const customerApi = {
       `/restaurants/${restaurantId}/customers/${customerId}/feedback`,
       payload,
     ),
+  listAllFeedback: (restaurantId: string) =>
+    apiClient.get<{ feedback: RestaurantFeedbackRow[] }>(`/restaurants/${restaurantId}/feedback`),
 }
 
 // ---------------------------------------------------------------------------

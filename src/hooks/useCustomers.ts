@@ -78,3 +78,16 @@ export function useCreateCustomerFeedback(restaurantId: string | undefined, cust
     onSuccess: () => queryClient.invalidateQueries({ queryKey: customerFeedbackKey(restaurantId, customerId) }),
   })
 }
+
+/**
+ * Every feedback row for the restaurant, including the anonymous rows the
+ * public QR-ordering flow's default no-OTP path produces (no customerId) -
+ * see customerService.listAllRestaurantFeedback on the server.
+ */
+export function useRestaurantFeedback(restaurantId: string | undefined) {
+  return useQuery({
+    queryKey: ['restaurant-feedback', restaurantId],
+    queryFn: () => customerApi.listAllFeedback(restaurantId!).then((res) => res.data.feedback),
+    enabled: !!restaurantId,
+  })
+}

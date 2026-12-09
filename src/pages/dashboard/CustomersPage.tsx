@@ -1,7 +1,7 @@
 import { useState } from 'react'
-import { Users, Plus, Search, Gift } from 'lucide-react'
+import { Users, Plus, Search, Gift, Star, MessageSquare, ChevronDown, ChevronUp } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent } from '@/components/ui/card'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Badge } from '@/components/ui/badge'
@@ -9,10 +9,84 @@ import { PageHeader } from '@/components/dashboard/PageHeader'
 import { NoAccessState } from '@/components/dashboard/NoAccessState'
 import { CustomerFormDialog } from '@/components/customers/CustomerFormDialog'
 import { CustomerDetailDialog } from '@/components/customers/CustomerDetailDialog'
-import { useCustomers } from '@/hooks/useCustomers'
+import { useCustomers, useRestaurantFeedback } from '@/hooks/useCustomers'
 import { useCanManageCustomers, useCanViewCustomers } from '@/hooks/useCustomerPermissions'
 import { useDebouncedCallback } from '@/hooks/useDebouncedCallback'
 import { useCurrentRestaurant } from '@/store/authStore'
+import { cn } from '@/lib/utils'
+
+function FeedbackStars({ rating }: { rating: number }) {
+  return (
+    <div className="flex items-center gap-0.5">
+      {[1, 2, 3, 4, 5].map((value) => (
+        <Star
+          key={value}
+          className={cn('h-3.5 w-3.5', value <= rating ? 'fill-primary text-primary' : 'fill-none text-muted-foreground/30')}
+        />
+      ))}
+    </div>
+  )
+}
+
+/**
+ * Every feedback row for the restaurant - including the anonymous ones
+ * (no customerName) that the public QR-ordering flow's default no-OTP "quick
+ * scan and order" path produces. `listCustomerFeedback` (shown inside
+ * CustomerDetailDialog below) can only ever show feedback tied to a KNOWN
+ * customer, so without this section, anonymous feedback - the common case,
+ * not the exception - would have nowhere to be seen at all.
+ */
+function RecentFeedbackSection({ restaurantId }: { restaurantId: string }) {
+  const { data: feedback, isLoading } = useRestaurantFeedback(restaurantId)
+  const [expanded, setExpanded] = useState(false)
+  const rows = feedback ?? []
+  const visibleRows = expanded ? rows : rows.slice(0, 5)
+
+  if (isLoading) return <Skeleton className="h-32 w-full" />
+  if (rows.length === 0) return null
+
+  return (
+    <Card>
+      <CardHeader className="flex-row items-center justify-between space-y-0 pb-3">
+        <CardTitle className="flex items-center gap-2 text-base">
+          <MessageSquare className="h-4 w-4" /> Recent feedback
+        </CardTitle>
+        {rows.length > 5 && (
+          <Button variant="ghost" size="sm" onClick={() => setExpanded((v) => !v)}>
+            {expanded ? (
+              <>
+                Show less <ChevronUp className="h-3.5 w-3.5" />
+              </>
+            ) : (
+              <>
+                Show all ({rows.length}) <ChevronDown className="h-3.5 w-3.5" />
+              </>
+            )}
+          </Button>
+        )}
+      </CardHeader>
+      <CardContent className="space-y-3">
+        {visibleRows.map((row) => (
+          <div key={row.id} className="flex items-start justify-between gap-3 border-t border-border/60 pt-3 first:border-t-0 first:pt-0">
+            <div className="min-w-0 space-y-1">
+              <div className="flex items-center gap-2">
+                <FeedbackStars rating={row.rating} />
+                <span className="text-sm font-medium">{row.customerName ?? 'Guest'}</span>
+                {row.orderNumber && (
+                  <span className="font-mono text-xs text-muted-foreground">{row.orderNumber}</span>
+                )}
+              </div>
+              {row.comment && <p className="text-sm text-muted-foreground">{row.comment}</p>}
+            </div>
+            <span className="shrink-0 text-xs text-muted-foreground">
+              {new Date(row.createdAt).toLocaleDateString()}
+            </span>
+          </div>
+        ))}
+      </CardContent>
+    </Card>
+  )
+}
 
 const PAGE_SIZE = 10
 
@@ -68,6 +142,8 @@ export default function CustomersPage() {
           </>
         }
       />
+
+      <RecentFeedbackSection restaurantId={restaurant.id} />
 
       {isLoading && (
         <div className="space-y-2">

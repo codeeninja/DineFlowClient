@@ -66,6 +66,13 @@ export interface CustomerFeedback {
   updatedAt: string
 }
 
+/** Row shape from `GET /restaurants/:id/feedback` (restaurant-wide, includes
+ * anonymous rows with no customerId - see customerService.listAllRestaurantFeedback). */
+export interface RestaurantFeedbackRow extends CustomerFeedback {
+  customerName: string | null
+  orderNumber: string | null
+}
+
 export interface CreateCustomerInput {
   phone: string
   name: string
