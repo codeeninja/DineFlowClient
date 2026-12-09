@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
-import { Minus, Plus, ShoppingBag, Trash2, UtensilsCrossed } from 'lucide-react'
+import { Minus, Plus, ShoppingBag, Trash2, UtensilsCrossed, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -13,12 +13,15 @@ import { StatusStepper } from '@/components/public-order/StatusStepper'
 import GroupRosterBar from '@/components/public-order/GroupRosterBar'
 import { VoiceOrderButton } from '@/components/public-order/VoiceOrderButton'
 import { UpsellSuggestionCard } from '@/components/public-order/UpsellSuggestionCard'
+import { OrderFeedbackCard } from '@/components/public-order/OrderFeedbackCard'
 import {
   clearStoredParticipant,
   readStoredParticipant,
+  useCancelOrder,
   useQuickJoinOrStart,
   usePlacePublicOrder,
   usePublicMenu,
+  useRemoveOrderItem,
   useSessionOrders,
   usePublicTableInfo,
   useTableSessionLive,
@@ -37,8 +40,23 @@ const STATUS_STEPS: { status: OrderStatus; label: string }[] = [
   { status: 'served', label: 'Served' },
 ]
 
+// Client-side mirror of orderService.ts's GRACE_WINDOW_MINUTES - purely for
+// UX (hide/show the Remove/Cancel controls instantly without a round trip).
+// The server is the authoritative check: it rejects with a clear error if
+// this window has already passed, standard optimistic-client/authoritative-
+// server pattern.
+const GRACE_WINDOW_MINUTES = 3
+
 function hasOrderedStorageKey(qrToken: string) {
   return `dineflow:hasOrdered:${qrToken}`
+}
+
+function feedbackStorageKey(orderId: string) {
+  return `dineflow:feedback:${orderId}`
+}
+
+function isWithinGraceWindow(createdAt: string): boolean {
+  return Date.now() - new Date(createdAt).getTime() <= GRACE_WINDOW_MINUTES * 60 * 1000
 }
 
 /**
@@ -75,6 +93,15 @@ export default function OrderStubPage() {
   const tableSessionId = myParticipant ? tableInfo?.activeSession?.tableSessionId : undefined
 
   const sessionOrders = useSessionOrders(qrToken, tableSessionId, participantToken)
+  const removeOrderItem = useRemoveOrderItem(tableSessionId)
+  const cancelOrder = useCancelOrder(tableSessionId)
+  // Which order just got its last item removed (so the whole order was
+  // cancelled instead) - shown as a distinct inline notice from a plain
+  // "item removed" (which needs no extra message, the item just disappears).
+  const [lastItemCancelledOrderId, setLastItemCancelledOrderId] = useState<string | null>(null)
+  // Orders this browser session has already submitted feedback for - seeded
+  // from sessionStorage so a refresh doesn't show the form again.
+  const [feedbackSubmittedOrderIds, setFeedbackSubmittedOrderIds] = useState<Set<string>>(() => new Set())
 
   useTableSessionLive(tableSessionId, participantToken)
 
@@ -261,59 +288,142 @@ export default function OrderStubPage() {
                 </Card>
               )}
 
-              {ordersNewestFirst.map((order) => (
-                <Card key={order.id} className="overflow-hidden">
-                  <CardHeader className="space-y-2 pb-4">
-                    <div className="flex items-center justify-between gap-2">
-                      <CardTitle className="font-mono text-lg">{order.orderNumber}</CardTitle>
-                      <Badge variant={order.status === 'cancelled' ? 'destructive' : 'accent'} className="capitalize">
-                        {order.status}
-                      </Badge>
-                    </div>
-                    <CardDescription>
-                      Table {tableInfo.table.tableNumber}
-                      {order.participantName ? ` · Ordered by ${order.participantName}` : ''}
-                    </CardDescription>
-                  </CardHeader>
-                  <CardContent className="space-y-4">
-                    {order.status === 'cancelled' ? (
-                      <p className="rounded-lg bg-destructive/10 p-3 text-sm text-destructive">
-                        This order was cancelled{order.cancelReason ? `: ${order.cancelReason}` : '.'}
-                      </p>
-                    ) : (
-                      <div className="rounded-xl bg-secondary/40 p-3.5 pb-2">
-                        <StatusStepper steps={STATUS_STEPS} currentStatus={order.status} />
-                      </div>
-                    )}
+              {ordersNewestFirst.map((order) => {
+                const canEdit = order.status === 'pending' && isWithinGraceWindow(order.createdAt)
+                const canGiveFeedback = order.status === 'served' || order.status === 'completed'
+                const feedbackAlreadySubmitted =
+                  feedbackSubmittedOrderIds.has(order.id) ||
+                  sessionStorage.getItem(feedbackStorageKey(order.id)) === '1'
+                const removingItemId =
+                  removeOrderItem.isPending && removeOrderItem.variables?.orderId === order.id
+                    ? removeOrderItem.variables.itemId
+                    : undefined
+                const isCancellingThisOrder = cancelOrder.isPending && cancelOrder.variables === order.id
 
-                    <div className="space-y-2 divide-y divide-border/60 border-t border-border/60 pt-3 text-sm">
-                      {order.items.map((item) => (
-                        <div key={item.id} className="flex justify-between gap-2 pt-2 first:pt-0">
-                          <span>
-                            <span className="font-medium">{item.quantity}x</span> {item.itemNameSnapshot}
-                            {item.variantNameSnapshot ? ` (${item.variantNameSnapshot})` : ''}
-                          </span>
-                          <span className="shrink-0 font-medium">₹{item.lineTotal.toFixed(2)}</span>
+                return (
+                  <Card key={order.id} className="overflow-hidden">
+                    <CardHeader className="space-y-2 pb-4">
+                      <div className="flex items-center justify-between gap-2">
+                        <CardTitle className="font-mono text-lg">{order.orderNumber}</CardTitle>
+                        <Badge variant={order.status === 'cancelled' ? 'destructive' : 'accent'} className="capitalize">
+                          {order.status}
+                        </Badge>
+                      </div>
+                      <CardDescription>
+                        Table {tableInfo.table.tableNumber}
+                        {order.participantName ? ` · Ordered by ${order.participantName}` : ''}
+                      </CardDescription>
+                    </CardHeader>
+                    <CardContent className="space-y-4">
+                      {order.status === 'cancelled' ? (
+                        <p className="rounded-lg bg-destructive/10 p-3 text-sm text-destructive">
+                          This order was cancelled{order.cancelReason ? `: ${order.cancelReason}` : '.'}
+                        </p>
+                      ) : (
+                        <div className="rounded-xl bg-secondary/40 p-3.5 pb-2">
+                          <StatusStepper steps={STATUS_STEPS} currentStatus={order.status} />
+                          {order.etaMinutes != null && (
+                            <p className="mt-2 text-center text-xs text-muted-foreground">
+                              ~{order.etaMinutes} min <span className="italic">(estimate)</span>
+                            </p>
+                          )}
                         </div>
-                      ))}
-                    </div>
-                    <div className="space-y-1 border-t border-border/60 pt-3 text-sm">
-                      <div className="flex justify-between text-muted-foreground">
-                        <span>Subtotal</span>
-                        <span>₹{order.subtotal.toFixed(2)}</span>
+                      )}
+
+                      {lastItemCancelledOrderId === order.id && (
+                        <p className="rounded-lg bg-secondary/60 p-3 text-sm text-muted-foreground">
+                          That was the last item, so this order was cancelled.
+                        </p>
+                      )}
+
+                      <div className="space-y-2 divide-y divide-border/60 border-t border-border/60 pt-3 text-sm">
+                        {order.items.map((item) => (
+                          <div key={item.id} className="flex items-center justify-between gap-2 pt-2 first:pt-0">
+                            <span>
+                              <span className="font-medium">{item.quantity}x</span> {item.itemNameSnapshot}
+                              {item.variantNameSnapshot ? ` (${item.variantNameSnapshot})` : ''}
+                            </span>
+                            <div className="flex shrink-0 items-center gap-2">
+                              <span className="font-medium">₹{item.lineTotal.toFixed(2)}</span>
+                              {canEdit && (
+                                <button
+                                  type="button"
+                                  aria-label={`Remove ${item.itemNameSnapshot}`}
+                                  disabled={removeOrderItem.isPending}
+                                  onClick={() => {
+                                    removeOrderItem.mutate(
+                                      { orderId: order.id, itemId: item.id },
+                                      {
+                                        onSuccess: (result) => {
+                                          if (result.cancelled) setLastItemCancelledOrderId(order.id)
+                                        },
+                                      },
+                                    )
+                                  }}
+                                  className="flex h-6 w-6 items-center justify-center rounded-md text-muted-foreground hover:bg-secondary hover:text-destructive disabled:opacity-50"
+                                >
+                                  {removingItemId === item.id ? (
+                                    <span className="text-[10px]">...</span>
+                                  ) : (
+                                    <X className="h-3.5 w-3.5" />
+                                  )}
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        ))}
                       </div>
-                      <div className="flex justify-between text-muted-foreground">
-                        <span>Tax</span>
-                        <span>₹{order.taxAmount.toFixed(2)}</span>
+                      <div className="space-y-1 border-t border-border/60 pt-3 text-sm">
+                        <div className="flex justify-between text-muted-foreground">
+                          <span>Subtotal</span>
+                          <span>₹{order.subtotal.toFixed(2)}</span>
+                        </div>
+                        <div className="flex justify-between text-muted-foreground">
+                          <span>Tax</span>
+                          <span>₹{order.taxAmount.toFixed(2)}</span>
+                        </div>
+                        <div className="flex justify-between pt-1 text-base font-bold text-foreground">
+                          <span>Total</span>
+                          <span>₹{order.totalAmount.toFixed(2)}</span>
+                        </div>
                       </div>
-                      <div className="flex justify-between pt-1 text-base font-bold text-foreground">
-                        <span>Total</span>
-                        <span>₹{order.totalAmount.toFixed(2)}</span>
-                      </div>
-                    </div>
-                  </CardContent>
-                </Card>
-              ))}
+
+                      {canEdit && (
+                        <>
+                          {cancelOrder.isError && (
+                            <p className="rounded-lg bg-destructive/10 p-2.5 text-xs text-destructive">
+                              Couldn't cancel this order - the kitchen may have already started on it.
+                            </p>
+                          )}
+                          <Button
+                            variant="outline"
+                            className="h-10 w-full text-sm font-semibold text-destructive hover:text-destructive"
+                            disabled={cancelOrder.isPending}
+                            onClick={() => cancelOrder.mutate(order.id)}
+                          >
+                            {isCancellingThisOrder ? 'Cancelling...' : 'Cancel this order'}
+                          </Button>
+                        </>
+                      )}
+
+                      {canGiveFeedback &&
+                        (feedbackAlreadySubmitted ? (
+                          <p className="rounded-lg bg-secondary/40 p-3 text-center text-sm text-muted-foreground">
+                            Thanks for your feedback!
+                          </p>
+                        ) : (
+                          <OrderFeedbackCard
+                            orderId={order.id}
+                            onSubmitted={() => {
+                              sessionStorage.setItem(feedbackStorageKey(order.id), '1')
+                              setFeedbackSubmittedOrderIds((prev) => new Set(prev).add(order.id))
+                            }}
+                          />
+                        ))}
+                    </CardContent>
+                  </Card>
+                )
+              })}
 
               <Button
                 variant="outline"

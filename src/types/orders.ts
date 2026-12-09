@@ -59,6 +59,36 @@ export interface Order {
   items: OrderItem[]
   createdAt: string
   updatedAt: string
+  /**
+   * Rough, honest kitchen-queue-depth ETA in minutes - only present (non-null)
+   * while `status` is `pending`/`accepted`/`preparing`; `null` once the order
+   * is past that point. Only populated by the PUBLIC order endpoints (see
+   * orderService.ts's `computeEtaMinutes`) - absent entirely on staff-facing
+   * responses.
+   */
+  etaMinutes?: number | null
+}
+
+export interface OrderFeedback {
+  id: string
+  restaurantId: string
+  customerId: string | null
+  orderId: string | null
+  rating: number
+  comment: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+export interface SubmitOrderFeedbackInput {
+  rating: number
+  comment?: string | null
+}
+
+export interface RemoveOrderItemResponse {
+  order: Order
+  /** True when removing this item was the last one left, so the whole order was cancelled instead. */
+  cancelled: boolean
 }
 
 export interface CreateOrderAddonInput {

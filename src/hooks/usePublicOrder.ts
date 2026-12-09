@@ -7,6 +7,7 @@ import type {
   CreatePublicOrderInput,
   GroupParticipant,
   JoinGroupInput,
+  SubmitOrderFeedbackInput,
   VerifyOtpInput,
 } from '@/types/orders'
 
@@ -251,6 +252,56 @@ export function usePlacePublicOrder(qrToken: string | undefined) {
   return useMutation({
     mutationFn: (payload: CreatePublicOrderInput) =>
       publicOrderApi.createOrder(qrToken!, payload).then((res) => res.data.order),
+  })
+}
+
+/**
+ * Post-serve rating + optional comment for a single order. No participantToken
+ * needed - same bare-orderId-as-bearer-token precedent as the rest of this
+ * file's single-order calls. Idempotent server-side, so a double-submit from
+ * a slow network just returns the same feedback row.
+ */
+export function useSubmitOrderFeedback() {
+  return useMutation({
+    mutationFn: ({ orderId, payload }: { orderId: string; payload: SubmitOrderFeedbackInput }) =>
+      publicOrderApi.submitFeedback(orderId, payload).then((res) => res.data.feedback),
+  })
+}
+
+/**
+ * Grace-window removal of one line item from a still-`pending` order (see
+ * orderService.ts's `removeOrderItemPublic`) - if the server cancelled the
+ * whole order instead (this was the last remaining item), the resolved value
+ * says so via `cancelled: true`. Invalidates the session-orders list so the
+ * UI updates immediately instead of waiting for the 8s poll.
+ */
+export function useRemoveOrderItem(tableSessionId: string | undefined) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ orderId, itemId }: { orderId: string; itemId: string }) =>
+      publicOrderApi.removeOrderItem(orderId, itemId).then((res) => res.data),
+    onSuccess: () => {
+      if (tableSessionId) {
+        queryClient.invalidateQueries({ queryKey: ['public-group-orders', tableSessionId] })
+      }
+    },
+  })
+}
+
+/**
+ * Grace-window cancel of a whole still-`pending` order (see
+ * orderService.ts's `cancelOrderPublic`). Same invalidation discipline as
+ * `useRemoveOrderItem` above.
+ */
+export function useCancelOrder(tableSessionId: string | undefined) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (orderId: string) => publicOrderApi.cancelOrder(orderId).then((res) => res.data.order),
+    onSuccess: () => {
+      if (tableSessionId) {
+        queryClient.invalidateQueries({ queryKey: ['public-group-orders', tableSessionId] })
+      }
+    },
   })
 }
 

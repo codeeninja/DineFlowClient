@@ -25,10 +25,13 @@ import type {
   ItemKitchenStatus,
   JoinGroupInput,
   Order,
+  OrderFeedback,
   OrderStatus,
   ParticipantRosterResponse,
   PublicTableInfo,
+  RemoveOrderItemResponse,
   StartGroupResponse,
+  SubmitOrderFeedbackInput,
   VerifyGroupResponse,
   VerifyOtpInput,
 } from '@/types/orders'
@@ -439,6 +442,11 @@ export const publicOrderApi = {
   createOrder: (qrToken: string, payload: CreatePublicOrderInput) =>
     apiClient.post<{ order: Order }>(`/public/tables/${qrToken}/orders`, payload),
   getOrder: (orderId: string) => apiClient.get<{ order: Order }>(`/public/orders/${orderId}`),
+  submitFeedback: (orderId: string, payload: SubmitOrderFeedbackInput) =>
+    apiClient.post<{ feedback: OrderFeedback }>(`/public/orders/${orderId}/feedback`, payload),
+  removeOrderItem: (orderId: string, itemId: string) =>
+    apiClient.delete<RemoveOrderItemResponse>(`/public/orders/${orderId}/items/${itemId}`),
+  cancelOrder: (orderId: string) => apiClient.post<{ order: Order }>(`/public/orders/${orderId}/cancel`),
 }
 
 // OTP-verified "Invite & Create Group" / "Join a Group Order" flow - see
