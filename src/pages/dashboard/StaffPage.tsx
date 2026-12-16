@@ -9,10 +9,12 @@ import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { Skeleton } from '@/components/ui/skeleton'
 import { PageHeader } from '@/components/dashboard/PageHeader'
 import { AddStaffDialog } from '@/components/staff/AddStaffDialog'
+import { PageAccessManager } from '@/components/staff/PageAccessManager'
 import { useStaffList, useUpdateStaffMember } from '@/hooks/useStaff'
+import { useAssignableRoles } from '@/hooks/useCustomRoles'
 import { useCanManageStaff } from '@/hooks/useStaffPermissions'
 import { useCurrentRestaurant } from '@/store/authStore'
-import { STAFF_ROLE_OPTIONS } from '@/validation/staffSchemas'
+import { roleDisplayLabel } from '@/validation/staffSchemas'
 import { toast, getErrorMessage } from '@/lib/toast'
 import type { StaffMember } from '@/types/auth'
 
@@ -32,6 +34,7 @@ export default function StaffPage() {
 
   const { data, error, isLoading } = useStaffList(restaurant?.id)
   const updateStaff = useUpdateStaffMember(restaurant?.id)
+  const { data: assignableRoles } = useAssignableRoles(restaurant?.id)
 
   const forbidden = isAxiosError(error) && error.response?.status === 403
 
@@ -150,9 +153,17 @@ export default function StaffPage() {
                         disabled={busy}
                         onChange={(e) => handleRoleChange(member, e.target.value)}
                       >
-                        {STAFF_ROLE_OPTIONS.map((opt) => (
-                          <option key={opt.value} value={opt.value}>
-                            {opt.label}
+                        {/* The member's CURRENT role is always included, even
+                            if it's since been deleted/renamed as a custom
+                            role, so the <select> never silently jumps to a
+                            different value. */}
+                        {!assignableRoles?.some((r) => r.name === member.role.name) && (
+                          <option value={member.role.name}>{roleDisplayLabel(member.role.name)}</option>
+                        )}
+                        {assignableRoles?.map((role) => (
+                          <option key={role.id} value={role.name}>
+                            {roleDisplayLabel(role.name)}
+                            {!role.isSystemRole ? ' (custom)' : ''}
                           </option>
                         ))}
                       </Select>
@@ -184,6 +195,8 @@ export default function StaffPage() {
           </CardContent>
         </Card>
       )}
+
+      {!forbidden && canManage && restaurant && <PageAccessManager restaurantId={restaurant.id} />}
     </div>
   )
 }

@@ -2,10 +2,43 @@ import { NavLink } from 'react-router-dom'
 import { UtensilsCrossed } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { navItems } from '@/components/layout/navConfig'
-import { useCurrentRole } from '@/store/authStore'
+import { useCurrentRestaurant, useCurrentRole } from '@/store/authStore'
+import { useMyPageAccess } from '@/hooks/usePageAccess'
+
+// Maps each navConfig.ts `to` path to its page-access key (see
+// server/src/constants/pageAccess.ts) - kept local to this file rather than
+// added to navConfig.ts's NavItem shape, to avoid touching that
+// concurrently-edited shared file for a purely additive client-side check.
+const PAGE_KEY_BY_PATH: Record<string, string> = {
+  '/dashboard': 'dashboard',
+  '/dashboard/menu': 'menu',
+  '/dashboard/tables': 'tables',
+  '/dashboard/reservations': 'reservations',
+  '/dashboard/orders': 'orders',
+  '/dashboard/kitchen': 'kitchen',
+  '/dashboard/billing': 'billing',
+  '/dashboard/inventory': 'inventory',
+  '/dashboard/customers': 'customers',
+  '/dashboard/reports': 'reports',
+  '/dashboard/staff': 'staff',
+  '/dashboard/roles': 'roles',
+  '/dashboard/attendance': 'attendance',
+  '/dashboard/settings': 'settings',
+  '/dashboard/error-monitor': 'error_monitor',
+  '/dashboard/links': 'link_manager',
+}
 
 export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
   const role = useCurrentRole()
+  const restaurant = useCurrentRestaurant()
+  // ADDITIONAL filter on top of navConfig.ts's existing static `roles` check
+  // below - never a replacement for it. Resolution always falls back to
+  // agreeing with that static default when no override exists (see
+  // server/src/services/pageAccessService.ts), so restaurants that never
+  // touch the Page Access feature see no change at all. While this hasn't
+  // loaded yet, `pageAccess` is undefined and every item passes (fail open) -
+  // the static `roles` check below still applies either way.
+  const { data: pageAccess } = useMyPageAccess(restaurant?.id)
 
   return (
     <div className="flex h-full flex-col">
@@ -19,6 +52,11 @@ export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
       <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-4">
         {navItems
           .filter((item) => !item.roles || (role && item.roles.includes(role.name)))
+          .filter((item) => {
+            const pageKey = PAGE_KEY_BY_PATH[item.to]
+            if (!pageKey || !pageAccess) return true
+            return pageAccess[pageKey] !== false
+          })
           .map((item) => (
             <NavLink
               key={item.to}
