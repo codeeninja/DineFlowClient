@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { reportApi } from '@/lib/api'
-import type { ReportDateRangeParams, ReportSortBy } from '@/types/reports'
+import type { ItemWiseSalesParams, ReportDateRangeParams, ReportSortBy } from '@/types/reports'
 
 function rangeKeyParts(params: ReportDateRangeParams) {
   return [params.range, params.start ?? null, params.end ?? null] as const
@@ -51,6 +51,60 @@ export function usePaymentMethodBreakdownReport(
   return useQuery({
     queryKey: ['reports', 'payment-method-breakdown', restaurantId, ...rangeKeyParts(params)],
     queryFn: () => reportApi.paymentMethodBreakdown(restaurantId!, params).then((res) => res.data.report),
+    enabled: !!restaurantId && enabled && isRangeReady(params),
+  })
+}
+
+export function usePaymentStatusBreakdownReport(
+  restaurantId: string | undefined,
+  params: ReportDateRangeParams,
+  enabled = true,
+) {
+  return useQuery({
+    queryKey: ['reports', 'payment-status-breakdown', restaurantId, ...rangeKeyParts(params)],
+    queryFn: () => reportApi.paymentStatusBreakdown(restaurantId!, params).then((res) => res.data.report),
+    enabled: !!restaurantId && enabled && isRangeReady(params),
+  })
+}
+
+export function useOrderChannelBreakdownReport(
+  restaurantId: string | undefined,
+  params: ReportDateRangeParams,
+  enabled = true,
+) {
+  return useQuery({
+    queryKey: ['reports', 'order-channel-breakdown', restaurantId, ...rangeKeyParts(params)],
+    queryFn: () => reportApi.orderChannelBreakdown(restaurantId!, params).then((res) => res.data.report),
+    enabled: !!restaurantId && enabled && isRangeReady(params),
+  })
+}
+
+export function useOrderTypeSplitReport(restaurantId: string | undefined, params: ReportDateRangeParams, enabled = true) {
+  return useQuery({
+    queryKey: ['reports', 'order-type-split', restaurantId, ...rangeKeyParts(params)],
+    queryFn: () => reportApi.orderTypeSplit(restaurantId!, params).then((res) => res.data.report),
+    enabled: !!restaurantId && enabled && isRangeReady(params),
+  })
+}
+
+export function useItemWiseSalesReport(
+  restaurantId: string | undefined,
+  params: ReportDateRangeParams,
+  itemParams: ItemWiseSalesParams,
+  enabled = true,
+) {
+  return useQuery({
+    queryKey: [
+      'reports',
+      'item-wise-sales',
+      restaurantId,
+      ...rangeKeyParts(params),
+      itemParams.search ?? '',
+      itemParams.page ?? 1,
+      itemParams.pageSize ?? 20,
+    ],
+    queryFn: () =>
+      reportApi.itemWiseSales(restaurantId!, { ...params, ...itemParams }).then((res) => res.data.report),
     enabled: !!restaurantId && enabled && isRangeReady(params),
   })
 }

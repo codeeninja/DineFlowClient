@@ -66,12 +66,83 @@ export interface PaymentMethodStat {
   grossAmount: number
   refundedAmount: number
   netRevenue: number
+  sharePct: number
 }
 
 export interface PaymentMethodBreakdownReport {
   range: ReportRange
   totalNetRevenue: number
+  totalPaymentCount: number
   methods: PaymentMethodStat[]
+}
+
+export interface PaymentStatusStat {
+  paymentStatus: string
+  orderCount: number
+  revenue: number
+  sharePct: number
+}
+
+export interface PaymentStatusBreakdownReport {
+  range: ReportRange
+  totalOrders: number
+  statuses: PaymentStatusStat[]
+}
+
+export type OrderChannel = 'qr_self_order' | 'staff_placed'
+
+export interface OrderChannelStat {
+  channel: OrderChannel
+  orderCount: number
+  revenue: number
+  sharePct: number
+}
+
+export interface OrderChannelBreakdownReport {
+  range: ReportRange
+  totalOrders: number
+  channels: OrderChannelStat[]
+}
+
+export interface OrderTypeStat {
+  orderType: string
+  orderCount: number
+  revenue: number
+  sharePct: number
+}
+
+export interface OrderTypeSplitReport {
+  range: ReportRange
+  totalOrders: number
+  orderTypes: OrderTypeStat[]
+}
+
+export interface ItemWiseSalesStat {
+  menuItemId: string
+  itemName: string
+  quantitySold: number
+  orderCount: number
+  revenue: number
+}
+
+export interface ReportPagination {
+  page: number
+  pageSize: number
+  total: number
+  totalPages: number
+}
+
+export interface ItemWiseSalesReport {
+  range: ReportRange
+  search: string | null
+  pagination: ReportPagination
+  items: ItemWiseSalesStat[]
+}
+
+export interface ItemWiseSalesParams {
+  search?: string
+  page?: number
+  pageSize?: number
 }
 
 export interface TableOccupancyStat {

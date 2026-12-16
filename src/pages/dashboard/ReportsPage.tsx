@@ -1,16 +1,22 @@
 import { useState } from 'react'
-import { BarChart3 } from 'lucide-react'
+import { BarChart3, Search } from 'lucide-react'
 import { DateRangePicker } from '@/components/reports/DateRangePicker'
 import { StatCard, BarRow, ReportSection } from '@/components/reports/ReportPrimitives'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
 import { PageHeader } from '@/components/dashboard/PageHeader'
 import { NoAccessState } from '@/components/dashboard/NoAccessState'
+import { useDebouncedCallback } from '@/hooks/useDebouncedCallback'
 import {
   useDailySalesReport,
   useSalesByCategoryReport,
   useBestSellersReport,
   usePaymentMethodBreakdownReport,
+  usePaymentStatusBreakdownReport,
+  useOrderChannelBreakdownReport,
+  useOrderTypeSplitReport,
+  useItemWiseSalesReport,
   useTableOccupancyReport,
   useOrderCancellationAnalysisReport,
   useInventoryConsumptionReport,
@@ -18,21 +24,38 @@ import {
 import { useCanViewReports } from '@/hooks/useReportPermissions'
 import { useCurrentRestaurant } from '@/store/authStore'
 import { reportApi } from '@/lib/api'
-import type { ReportDateRangeParams, ReportSortBy } from '@/types/reports'
+import type { OrderChannel, ReportDateRangeParams, ReportSortBy } from '@/types/reports'
 
 const currency = (n: number) => `₹${n.toFixed(2)}`
+
+const ORDER_CHANNEL_LABELS: Record<OrderChannel, string> = {
+  staff_placed: 'Staff-placed',
+  qr_self_order: 'QR self-order',
+}
 
 export default function ReportsPage() {
   const restaurant = useCurrentRestaurant()
   const canView = useCanViewReports()
   const [range, setRange] = useState<ReportDateRangeParams>({ range: 'last7days' })
   const [sortBy, setSortBy] = useState<ReportSortBy>('quantity')
+  const [itemSearchInput, setItemSearchInput] = useState('')
+  const [itemSearch, setItemSearch] = useState('')
+  const [itemPage, setItemPage] = useState(1)
+
+  const debouncedSetItemSearch = useDebouncedCallback((value: string) => {
+    setItemSearch(value)
+    setItemPage(1)
+  }, 300)
 
   const restaurantId = canView ? restaurant?.id : undefined
   const dailySales = useDailySalesReport(restaurantId, range)
   const salesByCategory = useSalesByCategoryReport(restaurantId, range)
   const bestSellers = useBestSellersReport(restaurantId, range, sortBy, 5)
   const paymentMethods = usePaymentMethodBreakdownReport(restaurantId, range)
+  const paymentStatuses = usePaymentStatusBreakdownReport(restaurantId, range)
+  const orderChannels = useOrderChannelBreakdownReport(restaurantId, range)
+  const orderTypes = useOrderTypeSplitReport(restaurantId, range)
+  const itemWiseSales = useItemWiseSalesReport(restaurantId, range, { search: itemSearch, page: itemPage, pageSize: 10 })
   const tableOccupancy = useTableOccupancyReport(restaurantId, range)
   const cancellations = useOrderCancellationAnalysisReport(restaurantId, range)
   const inventoryConsumption = useInventoryConsumptionReport(restaurantId, range)
@@ -172,6 +195,149 @@ export default function ReportsPage() {
             />
           ))}
         </div>
+        {(paymentMethods.data?.methods.length ?? 0) > 0 && (
+          <div className="space-y-3 pt-2">
+            {paymentMethods.data?.methods.map((m) => (
+              <BarRow
+                key={`${m.method}-share`}
+                label={m.method.toUpperCase()}
+                value={m.sharePct}
+                maxValue={100}
+                valueLabel={`${m.sharePct}% of paid orders`}
+              />
+            ))}
+          </div>
+        )}
+      </ReportSection>
+
+      {/* 4b. Payment status breakdown */}
+      <ReportSection
+        title="Payment status breakdown"
+        description="% split of orders by payment status (paid, unpaid, refunded) for the selected range."
+        isLoading={paymentStatuses.isLoading}
+        isError={paymentStatuses.isError}
+        isEmpty={(paymentStatuses.data?.statuses.length ?? 0) === 0}
+      >
+        <div className="space-y-3">
+          {paymentStatuses.data?.statuses.map((s) => (
+            <BarRow
+              key={s.paymentStatus}
+              label={s.paymentStatus}
+              value={s.sharePct}
+              maxValue={100}
+              valueLabel={`${s.sharePct}% · ${s.orderCount} order${s.orderCount === 1 ? '' : 's'}`}
+            />
+          ))}
+        </div>
+      </ReportSection>
+
+      {/* 4c. Order channel breakdown */}
+      <ReportSection
+        title="Order channel breakdown"
+        description="% split of orders placed by staff vs. placed by customers via the public QR flow."
+        isLoading={orderChannels.isLoading}
+        isError={orderChannels.isError}
+        isEmpty={(orderChannels.data?.channels.length ?? 0) === 0}
+      >
+        <div className="space-y-3">
+          {orderChannels.data?.channels.map((c) => (
+            <BarRow
+              key={c.channel}
+              label={ORDER_CHANNEL_LABELS[c.channel] ?? c.channel}
+              value={c.sharePct}
+              maxValue={100}
+              valueLabel={`${c.sharePct}% · ${c.orderCount} order${c.orderCount === 1 ? '' : 's'}`}
+            />
+          ))}
+        </div>
+      </ReportSection>
+
+      {/* 4d. Order type split */}
+      <ReportSection
+        title="Order type split"
+        description="% split of orders by order type (dine-in vs. takeaway)."
+        isLoading={orderTypes.isLoading}
+        isError={orderTypes.isError}
+        isEmpty={(orderTypes.data?.orderTypes.length ?? 0) === 0}
+      >
+        <div className="space-y-3">
+          {orderTypes.data?.orderTypes.map((t) => (
+            <BarRow
+              key={t.orderType}
+              label={t.orderType === 'dine_in' ? 'Dine-in' : 'Takeaway'}
+              value={t.sharePct}
+              maxValue={100}
+              valueLabel={`${t.sharePct}% · ${t.orderCount} order${t.orderCount === 1 ? '' : 's'}`}
+            />
+          ))}
+        </div>
+      </ReportSection>
+
+      {/* 4e. Item-wise sales */}
+      <ReportSection
+        title="Item-wise sales"
+        description="Quantity sold, order count and revenue per menu item, for the selected range."
+        isLoading={itemWiseSales.isLoading}
+        isError={itemWiseSales.isError}
+        isEmpty={(itemWiseSales.data?.items.length ?? 0) === 0}
+        emptyMessage={itemSearch ? `No items matching "${itemSearch}" for this range.` : 'No item sales for this range.'}
+        onExport={() => reportApi.downloadItemWiseSalesCsv(restaurant.id, { ...range, search: itemSearch || undefined })}
+        onExportExcel={() =>
+          reportApi.downloadItemWiseSalesExcel(restaurant.id, { ...range, search: itemSearch || undefined })
+        }
+        headerExtra={
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              value={itemSearchInput}
+              onChange={(e) => {
+                setItemSearchInput(e.target.value)
+                debouncedSetItemSearch(e.target.value)
+              }}
+              placeholder="Search item name..."
+              className="w-56 pl-8"
+            />
+          </div>
+        }
+      >
+        <div className="space-y-2">
+          {itemWiseSales.data?.items.map((item) => (
+            <div
+              key={item.menuItemId}
+              className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border p-3 text-sm"
+            >
+              <span className="font-medium">{item.itemName}</span>
+              <div className="flex items-center gap-4 text-muted-foreground">
+                <span>{item.quantitySold} sold</span>
+                <span>{item.orderCount} order{item.orderCount === 1 ? '' : 's'}</span>
+                <span className="font-semibold text-foreground">{currency(item.revenue)}</span>
+              </div>
+            </div>
+          ))}
+        </div>
+        {itemWiseSales.data && itemWiseSales.data.pagination.totalPages > 1 && (
+          <div className="flex items-center justify-center gap-3 pt-2 text-sm text-muted-foreground">
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={itemPage <= 1}
+              onClick={() => setItemPage((p) => Math.max(1, p - 1))}
+            >
+              Prev
+            </Button>
+            <span>
+              Page {itemWiseSales.data.pagination.page} of {itemWiseSales.data.pagination.totalPages}
+            </span>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={itemPage >= itemWiseSales.data.pagination.totalPages}
+              onClick={() => setItemPage((p) => p + 1)}
+            >
+              Next
+            </Button>
+          </div>
+        )}
       </ReportSection>
 
       {/* 5. Table occupancy */}

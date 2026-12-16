@@ -47,6 +47,8 @@ export function ReportSection({
   isEmpty,
   emptyMessage = 'No data for this range.',
   onExport,
+  onExportExcel,
+  headerExtra,
   children,
 }: {
   title: string
@@ -56,6 +58,8 @@ export function ReportSection({
   isEmpty?: boolean
   emptyMessage?: string
   onExport?: () => void
+  onExportExcel?: () => void
+  headerExtra?: ReactNode
   children: ReactNode
 }) {
   return (
@@ -65,11 +69,19 @@ export function ReportSection({
           <CardTitle className="text-base">{title}</CardTitle>
           {description && <CardDescription>{description}</CardDescription>}
         </div>
-        {onExport && (
-          <Button variant="outline" size="sm" onClick={onExport} disabled={isLoading || isError}>
-            <Download className="h-4 w-4" /> Export CSV
-          </Button>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          {headerExtra}
+          {onExport && (
+            <Button variant="outline" size="sm" onClick={onExport} disabled={isLoading || isError}>
+              <Download className="h-4 w-4" /> Export CSV
+            </Button>
+          )}
+          {onExportExcel && (
+            <Button variant="outline" size="sm" onClick={onExportExcel} disabled={isLoading || isError}>
+              <Download className="h-4 w-4" /> Export Excel
+            </Button>
+          )}
+        </div>
       </CardHeader>
       <CardContent className="space-y-4">
         {isLoading && (
