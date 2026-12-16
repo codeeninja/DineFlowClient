@@ -2,6 +2,7 @@ import axios, { AxiosError, type InternalAxiosRequestConfig } from 'axios'
 import { useAuthStore } from '@/store/authStore'
 import type { AuthResponse, MeResponse, StaffMember } from '@/types/auth'
 import type { LoginFormValues, RegisterFormValues } from '@/validation/authSchemas'
+import type { AttendanceExportParams, AttendanceRoster, AttendanceRecord, MarkAttendancePayload } from '@/types/attendance'
 import type {
   Category,
   MenuItem,
@@ -52,6 +53,7 @@ import type {
   CustomerListResponse,
   CustomerOrdersResponse,
   CustomerProfileResponse,
+  CustomerSearchParams,
   RestaurantFeedbackRow,
   UpdateCustomerInput,
 } from '@/types/customers'
@@ -67,8 +69,13 @@ import type {
   BestSellersReport,
   DailySalesReport,
   InventoryConsumptionReport,
+  ItemWiseSalesParams,
+  ItemWiseSalesReport,
   OrderCancellationAnalysisReport,
+  OrderChannelBreakdownReport,
+  OrderTypeSplitReport,
   PaymentMethodBreakdownReport,
+  PaymentStatusBreakdownReport,
   ReportDateRangeParams,
   ReportSortBy,
   SalesByCategoryReport,
@@ -82,13 +89,17 @@ import type {
 } from '@/types/platform'
 import type {
   CreateBranchInput,
+  LoyaltySettings,
   RestaurantBranch,
   RestaurantPaymentMethod,
   RestaurantProfile,
   UpdateBranchInput,
+  UpdateLoyaltySettingsInput,
   UpdatePaymentMethodInput,
   UpdateRestaurantProfileInput,
 } from '@/types/settings'
+import type { ShortLink, ShortLinkStats } from '@/types/linkManager'
+import type { ErrorLogListResponse, ErrorLogStats } from '@/types/errorLogs'
 
 export const apiClient = axios.create({
   baseURL: import.meta.env.VITE_API_BASE_URL || '/api',
@@ -481,8 +492,15 @@ export const groupOrderApi = {
 // ---------------------------------------------------------------------------
 
 export const customerApi = {
-  search: (restaurantId: string, params: { q?: string; page?: number; pageSize?: number } = {}) =>
+  search: (restaurantId: string, params: CustomerSearchParams = {}) =>
     apiClient.get<CustomerListResponse>(`/restaurants/${restaurantId}/customers`, { params }),
+  downloadCsv: async (restaurantId: string, params: CustomerSearchParams = {}) => {
+    const res = await apiClient.get(`/restaurants/${restaurantId}/customers/export`, {
+      params,
+      responseType: 'blob',
+    })
+    downloadBlob(res.data as Blob, 'customers.csv', res.headers['content-disposition'])
+  },
   getProfile: (restaurantId: string, customerId: string) =>
     apiClient.get<CustomerProfileResponse>(`/restaurants/${restaurantId}/customers/${customerId}`),
   create: (restaurantId: string, payload: CreateCustomerInput) =>
@@ -671,6 +689,24 @@ export const reportApi = {
       `/restaurants/${restaurantId}/reports/payment-method-breakdown`,
       { params },
     ),
+  paymentStatusBreakdown: (restaurantId: string, params: ReportDateRangeParams) =>
+    apiClient.get<{ report: PaymentStatusBreakdownReport }>(
+      `/restaurants/${restaurantId}/reports/payment-status-breakdown`,
+      { params },
+    ),
+  orderChannelBreakdown: (restaurantId: string, params: ReportDateRangeParams) =>
+    apiClient.get<{ report: OrderChannelBreakdownReport }>(
+      `/restaurants/${restaurantId}/reports/order-channel-breakdown`,
+      { params },
+    ),
+  orderTypeSplit: (restaurantId: string, params: ReportDateRangeParams) =>
+    apiClient.get<{ report: OrderTypeSplitReport }>(`/restaurants/${restaurantId}/reports/order-type-split`, {
+      params,
+    }),
+  itemWiseSales: (restaurantId: string, params: ReportDateRangeParams & ItemWiseSalesParams) =>
+    apiClient.get<{ report: ItemWiseSalesReport }>(`/restaurants/${restaurantId}/reports/item-wise-sales`, {
+      params,
+    }),
   tableOccupancy: (restaurantId: string, params: ReportDateRangeParams) =>
     apiClient.get<{ report: TableOccupancyReport }>(`/restaurants/${restaurantId}/reports/table-occupancy`, {
       params,
@@ -699,6 +735,20 @@ export const reportApi = {
     })
     downloadBlob(res.data as Blob, 'sales-by-category.csv', res.headers['content-disposition'])
   },
+  downloadItemWiseSalesCsv: async (restaurantId: string, params: ReportDateRangeParams & ItemWiseSalesParams) => {
+    const res = await apiClient.get(`/restaurants/${restaurantId}/reports/item-wise-sales/export`, {
+      params,
+      responseType: 'blob',
+    })
+    downloadBlob(res.data as Blob, 'item-wise-sales.csv', res.headers['content-disposition'])
+  },
+  downloadItemWiseSalesExcel: async (restaurantId: string, params: ReportDateRangeParams & ItemWiseSalesParams) => {
+    const res = await apiClient.get(`/restaurants/${restaurantId}/reports/item-wise-sales/export-excel`, {
+      params,
+      responseType: 'blob',
+    })
+    downloadBlob(res.data as Blob, 'item-wise-sales.xls', res.headers['content-disposition'])
+  },
 }
 
 // ---------------------------------------------------------------------------
@@ -726,6 +776,18 @@ export const settingsApi = {
     ),
 }
 
+export type UpdateLoyaltySettingsPayload = UpdateLoyaltySettingsInput
+
+export const loyaltySettingsApi = {
+  get: (restaurantId: string) =>
+    apiClient.get<{ loyaltySettings: LoyaltySettings }>(`/restaurants/${restaurantId}/loyalty-settings`),
+  update: (restaurantId: string, payload: UpdateLoyaltySettingsPayload) =>
+    apiClient.patch<{ loyaltySettings: LoyaltySettings }>(
+      `/restaurants/${restaurantId}/loyalty-settings`,
+      payload,
+    ),
+}
+
 export const branchApi = {
   list: (restaurantId: string) =>
     apiClient.get<{ branches: RestaurantBranch[] }>(`/restaurants/${restaurantId}/branches`),
@@ -735,4 +797,100 @@ export const branchApi = {
     apiClient.patch<{ branch: RestaurantBranch }>(`/restaurants/${restaurantId}/branches/${branchId}`, payload),
   remove: (restaurantId: string, branchId: string) =>
     apiClient.delete<void>(`/restaurants/${restaurantId}/branches/${branchId}`),
+}
+
+// ---------------------------------------------------------------------------
+// Staff Attendance: daily roster, self clock-in/out, manager override, CSV export
+// ---------------------------------------------------------------------------
+
+export const attendanceApi = {
+  getRoster: (restaurantId: string, date: string) =>
+    apiClient.get<{ roster: AttendanceRoster }>(`/restaurants/${restaurantId}/attendance`, { params: { date } }),
+  clockIn: (restaurantId: string, userId: string) =>
+    apiClient.post<{ attendance: AttendanceRecord }>(`/restaurants/${restaurantId}/attendance/clock-in`, { userId }),
+  clockOut: (restaurantId: string, userId: string) =>
+    apiClient.post<{ attendance: AttendanceRecord }>(`/restaurants/${restaurantId}/attendance/clock-out`, { userId }),
+  mark: (restaurantId: string, payload: MarkAttendancePayload) =>
+    apiClient.post<{ attendance: AttendanceRecord }>(`/restaurants/${restaurantId}/attendance/mark`, payload),
+  downloadCsv: async (restaurantId: string, params: AttendanceExportParams) => {
+    const res = await apiClient.get(`/restaurants/${restaurantId}/attendance/export`, {
+      params,
+      responseType: 'blob',
+    })
+    downloadBlob(res.data as Blob, 'attendance.csv', res.headers['content-disposition'])
+  },
+}
+
+// ---------------------------------------------------------------------------
+// Link Manager: branded short links (/l/:slug) for a restaurant's marketing
+// use, with click tracking. The public redirect itself is a plain server
+// route, NOT an API call (`GET /l/:slug`, outside `/api` - see
+// server/src/routes/publicShortLinkRoutes.ts) - `buildShortLinkUrl` below is
+// just for displaying/copying the full URL in the dashboard.
+// ---------------------------------------------------------------------------
+
+export interface ShortLinkPayload {
+  label: string
+  type: ShortLink['type']
+  slug: string
+  destinationUrl: string
+}
+
+export type UpdateShortLinkPayload = Partial<Pick<ShortLinkPayload, 'label' | 'destinationUrl'>> & {
+  isActive?: boolean
+}
+
+export const linkManagerApi = {
+  list: (restaurantId: string) => apiClient.get<{ links: ShortLink[] }>(`/restaurants/${restaurantId}/links`),
+  stats: (restaurantId: string) => apiClient.get<ShortLinkStats>(`/restaurants/${restaurantId}/links/stats`),
+  create: (restaurantId: string, payload: ShortLinkPayload) =>
+    apiClient.post<{ link: ShortLink }>(`/restaurants/${restaurantId}/links`, payload),
+  update: (restaurantId: string, linkId: string, payload: UpdateShortLinkPayload) =>
+    apiClient.patch<{ link: ShortLink }>(`/restaurants/${restaurantId}/links/${linkId}`, payload),
+  remove: (restaurantId: string, linkId: string) =>
+    apiClient.delete<void>(`/restaurants/${restaurantId}/links/${linkId}`),
+}
+
+/**
+ * The origin the `/l/:slug` redirect is actually served from. It's mounted
+ * directly on the API server (outside `/api`), so in a cross-origin deploy
+ * (see VITE_API_BASE_URL, e.g. "https://api.example.com/api") it is NOT the
+ * same as the dashboard's own origin - strip the trailing `/api` to get it.
+ * Falls back to the current origin for local dev, where VITE_API_BASE_URL is
+ * unset and requests go through Vite's `/api`+`/l` proxy (see vite.config.ts)
+ * to the same effective origin.
+ */
+function getShortLinkOrigin(): string {
+  const base = import.meta.env.VITE_API_BASE_URL
+  if (base && /^https?:\/\//.test(base)) {
+    return base.replace(/\/api\/?$/, '')
+  }
+  return window.location.origin
+}
+
+export function buildShortLinkUrl(slug: string): string {
+  return `${getShortLinkOrigin()}/l/${slug}`
+}
+
+// ---------------------------------------------------------------------------
+// System Error Monitor: persisted log of server-side errors (see
+// server/src/middleware/errorHandler.ts and services/errorLogService.ts) -
+// gated by the same `restaurant.manage` permission as Settings.
+// ---------------------------------------------------------------------------
+
+export interface ErrorLogListParams {
+  search?: string
+  from?: string
+  to?: string
+  page?: number
+  pageSize?: number
+}
+
+export const errorLogApi = {
+  list: (restaurantId: string, params: ErrorLogListParams = {}) =>
+    apiClient.get<ErrorLogListResponse>(`/restaurants/${restaurantId}/error-logs`, { params }),
+  stats: (restaurantId: string) =>
+    apiClient.get<ErrorLogStats>(`/restaurants/${restaurantId}/error-logs/stats`),
+  clearOld: (restaurantId: string, olderThanDays: number) =>
+    apiClient.delete<{ deleted: number }>(`/restaurants/${restaurantId}/error-logs`, { params: { olderThanDays } }),
 }

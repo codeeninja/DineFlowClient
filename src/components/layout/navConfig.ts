@@ -11,7 +11,10 @@ import {
   Users,
   BarChart3,
   UserCog,
+  Clock,
   Settings,
+  AlertTriangle,
+  Link2,
 } from 'lucide-react'
 
 export interface NavItem {
@@ -39,7 +42,17 @@ export const navItems: NavItem[] = [
   // server/src/seeders/20260101000001-seed-roles-and-permissions.js.
   { label: 'Reports', to: '/dashboard/reports', icon: BarChart3, roles: ['owner', 'manager'] },
   { label: 'Staff', to: '/dashboard/staff', icon: UserCog, roles: ['owner', 'manager'] },
+  // staff.view is seeded to owner/manager only (same grant the roster read
+  // and self clock-in/out are gated behind server-side) - see
+  // server/src/routes/attendanceRoutes.ts.
+  { label: 'Attendance', to: '/dashboard/attendance', icon: Clock, roles: ['owner', 'manager'] },
   // restaurant.manage is seeded to owner/manager only - see
   // server/src/seeders/20261203100001-grant-restaurant-manage-to-manager.js.
   { label: 'Settings', to: '/dashboard/settings', icon: Settings, roles: ['owner', 'manager'] },
+  // Also gated by `restaurant.manage` - see server/src/routes/errorLogRoutes.ts.
+  { label: 'Error Monitor', to: '/dashboard/error-monitor', icon: AlertTriangle, roles: ['owner', 'manager'] },
+  // Link Manager (branded short links) - also gated by `restaurant.manage`,
+  // the same marketing/settings-adjacent reuse as Settings above - see
+  // server/src/routes/shortLinkRoutes.ts.
+  { label: 'Link Manager', to: '/dashboard/links', icon: Link2, roles: ['owner', 'manager'] },
 ]

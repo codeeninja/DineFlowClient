@@ -22,7 +22,10 @@ import InventoryPage from '@/pages/dashboard/InventoryPage'
 import CustomersPage from '@/pages/dashboard/CustomersPage'
 import ReportsPage from '@/pages/dashboard/ReportsPage'
 import StaffPage from '@/pages/dashboard/StaffPage'
+import AttendancePage from '@/pages/dashboard/AttendancePage'
 import SettingsPage from '@/pages/dashboard/SettingsPage'
+import ErrorMonitorPage from '@/pages/dashboard/ErrorMonitorPage'
+import LinkManagerPage from '@/pages/dashboard/LinkManagerPage'
 
 import PlatformDashboard from '@/pages/platform/PlatformDashboard'
 
@@ -58,7 +61,10 @@ function App() {
             <Route path="customers" element={<CustomersPage />} />
             <Route path="reports" element={<ReportsPage />} />
             <Route path="staff" element={<StaffPage />} />
+            <Route path="attendance" element={<AttendancePage />} />
             <Route path="settings" element={<SettingsPage />} />
+            <Route path="error-monitor" element={<ErrorMonitorPage />} />
+            <Route path="links" element={<LinkManagerPage />} />
           </Route>
         </Route>
 
