@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { Ban, Building2, CheckCircle2, Loader2 } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -7,6 +8,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { PageHeader } from '@/components/dashboard/PageHeader'
 import { StatCard } from '@/components/reports/ReportPrimitives'
 import { CreateRestaurantDialog } from '@/components/platform/CreateRestaurantDialog'
+import { ManageModulesDialog } from '@/components/platform/ManageModulesDialog'
 import { usePlatformRestaurants, useUpdateRestaurantStatus } from '@/hooks/usePlatform'
 import type { PlatformRestaurant } from '@/types/platform'
 import { toast, getErrorMessage } from '@/lib/toast'
@@ -81,6 +83,7 @@ export default function PlatformDashboard() {
                 <thead className="text-xs uppercase text-muted-foreground">
                   <tr className="border-b border-border">
                     <th className="py-2 pr-4 font-medium">Restaurant</th>
+                    <th className="py-2 pr-4 font-medium">Organization</th>
                     <th className="py-2 pr-4 font-medium">Owner</th>
                     <th className="py-2 pr-4 font-medium">Staff</th>
                     <th className="py-2 pr-4 font-medium">Status</th>
@@ -96,6 +99,18 @@ export default function PlatformDashboard() {
                         <td className="py-3 pr-4">
                           <div className="font-medium">{restaurant.name}</div>
                           <div className="text-xs text-muted-foreground">{restaurant.slug}</div>
+                        </td>
+                        <td className="py-3 pr-4">
+                          {restaurant.organization ? (
+                            <Link
+                              to={`/platform/organizations/${restaurant.organization.id}`}
+                              className="text-sm font-medium text-primary hover:underline"
+                            >
+                              {restaurant.organization.name}
+                            </Link>
+                          ) : (
+                            <span className="text-xs text-muted-foreground">No organization</span>
+                          )}
                         </td>
                         <td className="py-3 pr-4">
                           {restaurant.owner ? (
@@ -115,7 +130,8 @@ export default function PlatformDashboard() {
                         </td>
                         <td className="py-3 pr-4 whitespace-nowrap">{formatDate(restaurant.createdAt)}</td>
                         <td className="py-3 pr-4">
-                          <div className="flex justify-end">
+                          <div className="flex justify-end gap-2">
+                            <ManageModulesDialog restaurant={restaurant} />
                             <Button
                               size="sm"
                               variant={restaurant.isActive ? 'outline' : 'secondary'}

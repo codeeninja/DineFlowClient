@@ -1,6 +1,13 @@
 import axios, { AxiosError, type InternalAxiosRequestConfig } from 'axios'
 import { useAuthStore } from '@/store/authStore'
 import type { AuthResponse, MeResponse, StaffMember } from '@/types/auth'
+import type {
+  AssignableRole,
+  CreateCustomRoleInput,
+  CustomRole,
+  PermissionCatalogItem,
+  UpdateCustomRoleInput,
+} from '@/types/roles'
 import type { LoginFormValues, RegisterFormValues } from '@/validation/authSchemas'
 import type { AttendanceExportParams, AttendanceRoster, AttendanceRecord, MarkAttendancePayload } from '@/types/attendance'
 import type {
@@ -82,9 +89,16 @@ import type {
   TableOccupancyReport,
 } from '@/types/reports'
 import type {
+  CreateOrganizationInput,
   CreateRestaurantInput,
   CreateRestaurantResponse,
+  ListOrganizationsResponse,
+  ModuleLicensesResponse,
+  OrganizationDetailResponse,
+  OrganizationResponse,
   PlatformRestaurant,
+  UpdateModuleLicenseInput,
+  UpdateOrganizationInput,
   UpdateRestaurantStatusResponse,
 } from '@/types/platform'
 import type {
@@ -100,6 +114,7 @@ import type {
 } from '@/types/settings'
 import type { ShortLink, ShortLinkStats } from '@/types/linkManager'
 import type { ErrorLogListResponse, ErrorLogStats } from '@/types/errorLogs'
+import type { MyPageAccessMap, RoleMatrixResponse, UserPageAccessRow } from '@/types/pageAccess'
 
 export const apiClient = axios.create({
   baseURL: import.meta.env.VITE_API_BASE_URL || '/api',
@@ -185,6 +200,26 @@ export const restaurantApi = {
     apiClient.post<{ staff: StaffMember }>(`/restaurants/${restaurantId}/staff`, payload),
   updateStaff: (restaurantId: string, userId: string, payload: UpdateStaffPayload) =>
     apiClient.patch<{ staff: StaffMember }>(`/restaurants/${restaurantId}/staff/${userId}`, payload),
+  listAssignableRoles: (restaurantId: string) =>
+    apiClient.get<{ roles: AssignableRole[] }>(`/restaurants/${restaurantId}/assignable-roles`),
+}
+
+// ---------------------------------------------------------------------------
+// Custom Roles (owner composes the platform's existing permission set into
+// restaurant-scoped roles) - see server/src/services/customRoleService.ts.
+// ---------------------------------------------------------------------------
+
+export const customRoleApi = {
+  getPermissionsCatalog: (restaurantId: string) =>
+    apiClient.get<{ permissions: PermissionCatalogItem[] }>(`/restaurants/${restaurantId}/permissions-catalog`),
+  listCustomRoles: (restaurantId: string) =>
+    apiClient.get<{ roles: CustomRole[] }>(`/restaurants/${restaurantId}/custom-roles`),
+  createCustomRole: (restaurantId: string, payload: CreateCustomRoleInput) =>
+    apiClient.post<{ role: CustomRole }>(`/restaurants/${restaurantId}/custom-roles`, payload),
+  updateCustomRole: (restaurantId: string, roleId: string, payload: UpdateCustomRoleInput) =>
+    apiClient.patch<{ role: CustomRole }>(`/restaurants/${restaurantId}/custom-roles/${roleId}`, payload),
+  deleteCustomRole: (restaurantId: string, roleId: string) =>
+    apiClient.delete<void>(`/restaurants/${restaurantId}/custom-roles/${roleId}`),
 }
 
 // ---------------------------------------------------------------------------
@@ -197,6 +232,15 @@ export const platformApi = {
     apiClient.post<CreateRestaurantResponse>('/platform/restaurants', payload),
   updateRestaurantStatus: (id: string, isActive: boolean) =>
     apiClient.patch<UpdateRestaurantStatusResponse>(`/platform/restaurants/${id}`, { isActive }),
+  listModuleLicenses: (id: string) => apiClient.get<ModuleLicensesResponse>(`/platform/restaurants/${id}/licenses`),
+  updateModuleLicenses: (id: string, updates: UpdateModuleLicenseInput[]) =>
+    apiClient.patch<ModuleLicensesResponse>(`/platform/restaurants/${id}/licenses`, updates),
+  listOrganizations: () => apiClient.get<ListOrganizationsResponse>('/platform/organizations'),
+  createOrganization: (payload: CreateOrganizationInput) =>
+    apiClient.post<OrganizationResponse>('/platform/organizations', payload),
+  getOrganization: (id: string) => apiClient.get<OrganizationDetailResponse>(`/platform/organizations/${id}`),
+  updateOrganization: (id: string, payload: UpdateOrganizationInput) =>
+    apiClient.patch<OrganizationResponse>(`/platform/organizations/${id}`, payload),
 }
 
 // ---------------------------------------------------------------------------
@@ -893,4 +937,29 @@ export const errorLogApi = {
     apiClient.get<ErrorLogStats>(`/restaurants/${restaurantId}/error-logs/stats`),
   clearOld: (restaurantId: string, olderThanDays: number) =>
     apiClient.delete<{ deleted: number }>(`/restaurants/${restaurantId}/error-logs`, { params: { olderThanDays } }),
+}
+
+// ---------------------------------------------------------------------------
+// Page-level access control: resolution map, role x page matrix, per-user
+// overrides. See server/src/constants/pageAccess.ts and
+// server/src/services/pageAccessService.ts - `getMine` is readable by any
+// restaurant member, the rest are gated by `staff.manage`.
+// ---------------------------------------------------------------------------
+
+export interface PageAccessPatchPayload {
+  pageKey: string
+  isAllowed: boolean
+}
+
+export const pageAccessApi = {
+  getMine: (restaurantId: string) =>
+    apiClient.get<{ pageAccess: MyPageAccessMap }>(`/restaurants/${restaurantId}/page-access/me`),
+  getRoleMatrix: (restaurantId: string) =>
+    apiClient.get<RoleMatrixResponse>(`/restaurants/${restaurantId}/page-access/roles`),
+  updateRolePageAccess: (restaurantId: string, roleId: string, payload: PageAccessPatchPayload) =>
+    apiClient.patch(`/restaurants/${restaurantId}/page-access/roles/${roleId}`, payload),
+  getUserPageAccess: (restaurantId: string, userId: string) =>
+    apiClient.get<{ pageAccess: UserPageAccessRow[] }>(`/restaurants/${restaurantId}/page-access/users/${userId}`),
+  updateUserPageAccess: (restaurantId: string, userId: string, payload: PageAccessPatchPayload) =>
+    apiClient.patch(`/restaurants/${restaurantId}/page-access/users/${userId}`, payload),
 }
