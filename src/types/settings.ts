@@ -63,3 +63,31 @@ export interface UpdateBranchInput {
   address?: string | null
   isMain?: boolean
 }
+
+export interface LoyaltySettings {
+  id: string
+  restaurantId: string
+  pointsEarningEnabled: boolean
+  pointsPerRupee: number
+  minOrderAmountToEarn: number
+  pointsRedemptionEnabled: boolean
+  pointValueInRupees: number
+  minPointsToRedeem: number
+  maxRedemptionPercentOfBill: number
+  pointsExpiryEnabled: boolean
+  pointsExpiryDays: number
+  createdAt: string
+  updatedAt: string
+}
+
+export interface UpdateLoyaltySettingsInput {
+  pointsEarningEnabled?: boolean
+  pointsPerRupee?: number
+  minOrderAmountToEarn?: number
+  pointsRedemptionEnabled?: boolean
+  pointValueInRupees?: number
+  minPointsToRedeem?: number
+  maxRedemptionPercentOfBill?: number
+  pointsExpiryEnabled?: boolean
+  pointsExpiryDays?: number
+}

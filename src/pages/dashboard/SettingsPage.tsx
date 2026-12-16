@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Building2, CreditCard, Settings as SettingsIcon, Store } from 'lucide-react'
+import { Building2, CreditCard, Gift, Settings as SettingsIcon, Store } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { PageHeader } from '@/components/dashboard/PageHeader'
 import { NoAccessState } from '@/components/dashboard/NoAccessState'
@@ -9,13 +9,15 @@ import { useCanManageSettings } from '@/hooks/useSettingsPermissions'
 import { RestaurantProfileForm } from '@/components/settings/RestaurantProfileForm'
 import { PaymentMethodsList } from '@/components/settings/PaymentMethodsList'
 import { BranchesSection } from '@/components/settings/BranchesSection'
+import { LoyaltySettingsForm } from '@/components/settings/LoyaltySettingsForm'
 
-type Tab = 'profile' | 'payment-methods' | 'branches'
+type Tab = 'profile' | 'payment-methods' | 'branches' | 'loyalty'
 
 const TABS: Array<{ id: Tab; label: string; icon: typeof Store }> = [
   { id: 'profile', label: 'Restaurant profile', icon: Store },
   { id: 'payment-methods', label: 'Payment methods', icon: CreditCard },
   { id: 'branches', label: 'Branches', icon: Building2 },
+  { id: 'loyalty', label: 'Loyalty', icon: Gift },
 ]
 
 export default function SettingsPage() {
@@ -54,6 +56,7 @@ export default function SettingsPage() {
       {tab === 'profile' && <RestaurantProfileForm restaurantId={restaurant.id} canManage={canManage} />}
       {tab === 'payment-methods' && <PaymentMethodsList restaurantId={restaurant.id} canManage={canManage} />}
       {tab === 'branches' && <BranchesSection restaurantId={restaurant.id} canManage={canManage} />}
+      {tab === 'loyalty' && <LoyaltySettingsForm restaurantId={restaurant.id} canManage={canManage} />}
     </div>
   )
 }

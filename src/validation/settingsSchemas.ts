@@ -20,3 +20,17 @@ export const branchFormSchema = z.object({
   isMain: z.boolean().optional(),
 })
 export type BranchFormValues = z.infer<typeof branchFormSchema>
+
+// Mirrors server/src/validation/settingsSchemas.ts's updateLoyaltySettingsSchema.
+export const loyaltySettingsFormSchema = z.object({
+  pointsEarningEnabled: z.boolean(),
+  pointsPerRupee: z.number().min(0, 'Must be 0 or more').max(1000),
+  minOrderAmountToEarn: z.number().min(0, 'Must be 0 or more').max(1000000),
+  pointsRedemptionEnabled: z.boolean(),
+  pointValueInRupees: z.number().min(0, 'Must be 0 or more').max(1000),
+  minPointsToRedeem: z.number().int('Must be a whole number').min(0).max(1000000),
+  maxRedemptionPercentOfBill: z.number().min(0).max(100, 'Must be at most 100%'),
+  pointsExpiryEnabled: z.boolean(),
+  pointsExpiryDays: z.number().int('Must be a whole number').min(1).max(3650),
+})
+export type LoyaltySettingsFormValues = z.infer<typeof loyaltySettingsFormSchema>

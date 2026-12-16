@@ -2,10 +2,12 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   settingsApi,
   branchApi,
+  loyaltySettingsApi,
   type UpdateRestaurantProfilePayload,
   type UpdatePaymentMethodPayload,
   type CreateBranchPayload,
   type UpdateBranchPayload,
+  type UpdateLoyaltySettingsPayload,
 } from '@/lib/api'
 
 // ---------------------------------------------------------------------------
@@ -95,5 +97,29 @@ export function useDeleteBranch(restaurantId: string | undefined) {
   return useMutation({
     mutationFn: (branchId: string) => branchApi.remove(restaurantId!, branchId),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: branchesKey(restaurantId) }),
+  })
+}
+
+// ---------------------------------------------------------------------------
+// Loyalty settings
+// ---------------------------------------------------------------------------
+
+export function loyaltySettingsKey(restaurantId: string | undefined) {
+  return ['loyalty-settings', restaurantId] as const
+}
+
+export function useLoyaltySettings(restaurantId: string | undefined) {
+  return useQuery({
+    queryKey: loyaltySettingsKey(restaurantId),
+    queryFn: () => loyaltySettingsApi.get(restaurantId!).then((res) => res.data.loyaltySettings),
+    enabled: !!restaurantId,
+  })
+}
+
+export function useUpdateLoyaltySettings(restaurantId: string | undefined) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (payload: UpdateLoyaltySettingsPayload) => loyaltySettingsApi.update(restaurantId!, payload),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: loyaltySettingsKey(restaurantId) }),
   })
 }
