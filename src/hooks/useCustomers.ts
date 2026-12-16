@@ -1,9 +1,28 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { customerApi } from '@/lib/api'
-import type { CreateCustomerInput, CreateFeedbackInput, UpdateCustomerInput } from '@/types/customers'
+import type {
+  CreateCustomerInput,
+  CreateFeedbackInput,
+  CustomerTier,
+  UpdateCustomerInput,
+} from '@/types/customers'
 
-export function customersKey(restaurantId: string | undefined, q: string, page: number, pageSize: number) {
-  return ['customers', restaurantId, q, page, pageSize] as const
+/** Guest CRM filters layered on top of search/pagination - see
+ * CustomersPage.tsx's filter pills ("VIP (Gold+)" -> tier: 'gold',
+ * "Repeat (2+ Visits)" -> minVisits: 2). */
+export interface CustomerFilters {
+  tier?: CustomerTier
+  minVisits?: number
+}
+
+export function customersKey(
+  restaurantId: string | undefined,
+  q: string,
+  page: number,
+  pageSize: number,
+  filters: CustomerFilters = {},
+) {
+  return ['customers', restaurantId, q, page, pageSize, filters.tier ?? null, filters.minVisits ?? null] as const
 }
 
 export function customerProfileKey(restaurantId: string | undefined, customerId: string | undefined) {
@@ -18,10 +37,19 @@ export function customerFeedbackKey(restaurantId: string | undefined, customerId
   return ['customer-feedback', restaurantId, customerId] as const
 }
 
-export function useCustomers(restaurantId: string | undefined, q: string, page = 1, pageSize = 10) {
+export function useCustomers(
+  restaurantId: string | undefined,
+  q: string,
+  page = 1,
+  pageSize = 10,
+  filters: CustomerFilters = {},
+) {
   return useQuery({
-    queryKey: customersKey(restaurantId, q, page, pageSize),
-    queryFn: () => customerApi.search(restaurantId!, { q: q || undefined, page, pageSize }).then((res) => res.data),
+    queryKey: customersKey(restaurantId, q, page, pageSize, filters),
+    queryFn: () =>
+      customerApi
+        .search(restaurantId!, { q: q || undefined, page, pageSize, ...filters })
+        .then((res) => res.data),
     enabled: !!restaurantId,
   })
 }

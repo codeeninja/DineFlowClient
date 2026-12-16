@@ -1,5 +1,17 @@
 import { useState } from 'react'
-import { Users, Plus, Search, Gift, Star, MessageSquare, ChevronDown, ChevronUp } from 'lucide-react'
+import {
+  Users,
+  Plus,
+  Search,
+  Gift,
+  Star,
+  MessageSquare,
+  ChevronDown,
+  ChevronUp,
+  Download,
+  MessageCircle,
+  Phone,
+} from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -9,11 +21,52 @@ import { PageHeader } from '@/components/dashboard/PageHeader'
 import { NoAccessState } from '@/components/dashboard/NoAccessState'
 import { CustomerFormDialog } from '@/components/customers/CustomerFormDialog'
 import { CustomerDetailDialog } from '@/components/customers/CustomerDetailDialog'
-import { useCustomers, useRestaurantFeedback } from '@/hooks/useCustomers'
+import { useCustomers, useRestaurantFeedback, type CustomerFilters } from '@/hooks/useCustomers'
 import { useCanManageCustomers, useCanViewCustomers } from '@/hooks/useCustomerPermissions'
 import { useDebouncedCallback } from '@/hooks/useDebouncedCallback'
 import { useCurrentRestaurant } from '@/store/authStore'
+import { customerApi } from '@/lib/api'
+import type { CustomerTier } from '@/types/customers'
 import { cn } from '@/lib/utils'
+
+const TIER_LABEL: Record<CustomerTier, string> = {
+  bronze: 'Bronze',
+  silver: 'Silver',
+  gold: 'Gold',
+}
+
+/** Distinct per-tier colors, following this codebase's convention of a
+ * color-coded `className` layered on top of the base `Badge` (see e.g.
+ * MenuItemRow's green "veg" badge) rather than adding new badge variants. */
+const TIER_BADGE_CLASS: Record<CustomerTier, string> = {
+  bronze: 'border-transparent bg-orange-100 text-orange-800',
+  silver: 'border-transparent bg-slate-200 text-slate-700',
+  gold: 'border-transparent bg-amber-100 text-amber-800',
+}
+
+function TierBadge({ tier }: { tier: CustomerTier }) {
+  return <Badge className={TIER_BADGE_CLASS[tier]}>{TIER_LABEL[tier]}</Badge>
+}
+
+/** `https://wa.me/<digits>` deep link - no WhatsApp API integration, just
+ * the standard click-to-chat convention. Strips everything but digits
+ * (`+`, spaces, dashes) since wa.me rejects anything else. */
+function whatsAppLink(phone: string): string {
+  return `https://wa.me/${phone.replace(/\D/g, '')}`
+}
+
+/** `sms:` URI scheme - opens the device/desktop's default SMS composer. */
+function smsLink(phone: string): string {
+  return `sms:${phone.replace(/[\s-]/g, '')}`
+}
+
+type GuestFilter = 'all' | 'vip' | 'repeat'
+
+const GUEST_FILTERS: Array<{ key: GuestFilter; label: string; filters: CustomerFilters }> = [
+  { key: 'all', label: 'All Guests', filters: {} },
+  { key: 'vip', label: 'VIP (Gold+)', filters: { tier: 'gold' } },
+  { key: 'repeat', label: 'Repeat (2+ Visits)', filters: { minVisits: 2 } },
+]
 
 function FeedbackStars({ rating }: { rating: number }) {
   return (
@@ -98,20 +151,33 @@ export default function CustomersPage() {
   const [searchInput, setSearchInput] = useState('')
   const [query, setQuery] = useState('')
   const [page, setPage] = useState(1)
+  const [guestFilter, setGuestFilter] = useState<GuestFilter>('all')
   const [newCustomerOpen, setNewCustomerOpen] = useState(false)
   const [selectedCustomerId, setSelectedCustomerId] = useState<string | null>(null)
+  const [exporting, setExporting] = useState(false)
 
   const debouncedSetQuery = useDebouncedCallback((value: string) => {
     setQuery(value)
     setPage(1)
   }, 300)
 
-  const { data, isLoading } = useCustomers(canView ? restaurant?.id : undefined, query, page, PAGE_SIZE)
+  const activeFilters = GUEST_FILTERS.find((f) => f.key === guestFilter)?.filters ?? {}
+  const { data, isLoading } = useCustomers(canView ? restaurant?.id : undefined, query, page, PAGE_SIZE, activeFilters)
 
   if (!restaurant) return null
 
   if (!canView) {
     return <NoAccessState title="Customers" />
+  }
+
+  async function handleExport() {
+    if (!restaurant) return
+    setExporting(true)
+    try {
+      await customerApi.downloadCsv(restaurant.id, { q: query || undefined, ...activeFilters })
+    } finally {
+      setExporting(false)
+    }
   }
 
   return (
@@ -134,6 +200,9 @@ export default function CustomersPage() {
                 className="w-64 pl-8"
               />
             </div>
+            <Button variant="outline" onClick={handleExport} disabled={exporting}>
+              <Download className="h-4 w-4" /> Export CSV
+            </Button>
             {canManage && (
               <Button onClick={() => setNewCustomerOpen(true)}>
                 <Plus className="h-4 w-4" /> New customer
@@ -142,6 +211,22 @@ export default function CustomersPage() {
           </>
         }
       />
+
+      <div className="flex flex-wrap gap-2">
+        {GUEST_FILTERS.map((f) => (
+          <Button
+            key={f.key}
+            size="sm"
+            variant={guestFilter === f.key ? 'default' : 'outline'}
+            onClick={() => {
+              setGuestFilter(f.key)
+              setPage(1)
+            }}
+          >
+            {f.label}
+          </Button>
+        ))}
+      </div>
 
       <RecentFeedbackSection restaurantId={restaurant.id} />
 
@@ -156,7 +241,7 @@ export default function CustomersPage() {
       {!isLoading && (data?.customers ?? []).length === 0 && (
         <Card>
           <CardContent className="py-10 text-center text-sm text-muted-foreground">
-            No customers {query ? `matching "${query}"` : 'yet'}.
+            No customers {query ? `matching "${query}"` : 'match these filters'}.
           </CardContent>
         </Card>
       )}
@@ -170,7 +255,10 @@ export default function CustomersPage() {
           >
             <CardContent className="flex flex-wrap items-center justify-between gap-3 py-4">
               <div>
-                <p className="font-semibold">{customer.name}</p>
+                <div className="flex items-center gap-2">
+                  <p className="font-semibold">{customer.name}</p>
+                  <TierBadge tier={customer.tier} />
+                </div>
                 <p className="text-sm text-muted-foreground">
                   {customer.phone}
                   {customer.email ? ` - ${customer.email}` : ''}
@@ -183,6 +271,26 @@ export default function CustomersPage() {
                   </Badge>
                 )}
                 <span>Joined {new Date(customer.createdAt).toLocaleDateString()}</span>
+                {customer.phone && (
+                  <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
+                    <Button variant="ghost" size="icon" className="h-8 w-8" asChild>
+                      <a
+                        href={whatsAppLink(customer.phone)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        title="Message on WhatsApp"
+                        aria-label="Message on WhatsApp"
+                      >
+                        <MessageCircle className="h-4 w-4" />
+                      </a>
+                    </Button>
+                    <Button variant="ghost" size="icon" className="h-8 w-8" asChild>
+                      <a href={smsLink(customer.phone)} title="Send SMS" aria-label="Send SMS">
+                        <Phone className="h-4 w-4" />
+                      </a>
+                    </Button>
+                  </div>
+                )}
               </div>
             </CardContent>
           </Card>

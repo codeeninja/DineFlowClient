@@ -1,3 +1,9 @@
+/** Guest CRM loyalty tier - computed server-side from `loyaltyPoints`
+ * (bronze below 500pts, silver 500-1999, gold/VIP 2000+ - see
+ * server/src/services/customerService.ts's `computeLoyaltyTier`). Never
+ * stored; always derived fresh on every list/search response. */
+export type CustomerTier = 'bronze' | 'silver' | 'gold'
+
 export interface Customer {
   id: string
   restaurantId: string | null
@@ -5,10 +11,22 @@ export interface Customer {
   name: string
   email: string | null
   loyaltyPoints: number
+  tier: CustomerTier
   preferences: Record<string, unknown> | null
   notes: string | null
   createdAt: string
   updatedAt: string
+}
+
+/** Query params for `GET /restaurants/:id/customers` (and the matching
+ * `/customers/export` CSV endpoint, which accepts the same shape so the
+ * export always respects whatever filters are active on screen). */
+export interface CustomerSearchParams {
+  q?: string
+  page?: number
+  pageSize?: number
+  tier?: CustomerTier
+  minVisits?: number
 }
 
 export interface Pagination {
