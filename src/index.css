@@ -2,6 +2,20 @@
 @tailwind components;
 @tailwind utilities;
 
+/**
+ * Multi-theme system: each theme is ONE rule scoped to `html[data-theme="x"]`
+ * redefining the same semantic HSL variables Tailwind's color config maps
+ * every `bg-background`/`text-foreground`/`bg-primary`/etc. class to (see
+ * tailwind.config.js). Because every component already uses only these
+ * semantic classes - never a hardcoded color - adding a theme never touches
+ * component code, just this one block. See `src/store/themeStore.ts` for the
+ * switcher logic and `index.html`'s inline script for the no-flash-on-load
+ * bootstrap (it sets `data-theme` before React even mounts).
+ *
+ * The bare `:root` below is a fallback for the instant before that script
+ * runs (same values as `[data-theme="light"]`) - belt and suspenders, not
+ * load-bearing once the app has loaded once.
+ */
 @layer base {
   :root {
     --background: 36 38% 97%;
@@ -35,7 +49,39 @@
     --radius: 0.85rem;
   }
 
-  .dark {
+  /* Default light - warm cream + forest green (DineFlow's original brand) */
+  html[data-theme='light'] {
+    --background: 36 38% 97%;
+    --foreground: 222 18% 15%;
+
+    --card: 0 0% 100%;
+    --card-foreground: 222 18% 15%;
+
+    --popover: 0 0% 100%;
+    --popover-foreground: 222 18% 15%;
+
+    --primary: 152 55% 28%;
+    --primary-foreground: 150 30% 97%;
+
+    --secondary: 36 25% 93%;
+    --secondary-foreground: 222 18% 15%;
+
+    --muted: 36 20% 93%;
+    --muted-foreground: 222 9% 42%;
+
+    --accent: 24 88% 56%;
+    --accent-foreground: 30 40% 98%;
+
+    --destructive: 0 72% 48%;
+    --destructive-foreground: 0 0% 98%;
+
+    --border: 36 20% 87%;
+    --input: 36 20% 87%;
+    --ring: 152 55% 28%;
+  }
+
+  /* Default dark - cool slate + the same green brand accent */
+  html[data-theme='dark'] {
     --background: 222 24% 9%;
     --foreground: 36 25% 95%;
 
@@ -63,6 +109,130 @@
     --border: 222 18% 20%;
     --input: 222 18% 20%;
     --ring: 152 48% 42%;
+  }
+
+  /* Terracotta - warm peach light theme, burnt-orange primary */
+  html[data-theme='warm'] {
+    --background: 30 45% 96%;
+    --foreground: 20 25% 16%;
+
+    --card: 0 0% 100%;
+    --card-foreground: 20 25% 16%;
+
+    --popover: 0 0% 100%;
+    --popover-foreground: 20 25% 16%;
+
+    --primary: 16 75% 46%;
+    --primary-foreground: 30 40% 98%;
+
+    --secondary: 30 30% 92%;
+    --secondary-foreground: 20 25% 16%;
+
+    --muted: 30 25% 92%;
+    --muted-foreground: 20 10% 42%;
+
+    --accent: 38 85% 54%;
+    --accent-foreground: 20 40% 12%;
+
+    --destructive: 0 72% 48%;
+    --destructive-foreground: 0 0% 98%;
+
+    --border: 30 25% 85%;
+    --input: 30 25% 85%;
+    --ring: 16 75% 46%;
+  }
+
+  /* Ocean - cool blue/teal light theme */
+  html[data-theme='ocean'] {
+    --background: 200 40% 97%;
+    --foreground: 210 25% 16%;
+
+    --card: 0 0% 100%;
+    --card-foreground: 210 25% 16%;
+
+    --popover: 0 0% 100%;
+    --popover-foreground: 210 25% 16%;
+
+    --primary: 198 70% 38%;
+    --primary-foreground: 200 40% 98%;
+
+    --secondary: 200 30% 93%;
+    --secondary-foreground: 210 25% 16%;
+
+    --muted: 200 25% 93%;
+    --muted-foreground: 210 12% 42%;
+
+    --accent: 185 65% 42%;
+    --accent-foreground: 200 40% 98%;
+
+    --destructive: 0 72% 48%;
+    --destructive-foreground: 0 0% 98%;
+
+    --border: 200 25% 87%;
+    --input: 200 25% 87%;
+    --ring: 198 70% 38%;
+  }
+
+  /* Midnight - deep blue-black dark theme, indigo primary */
+  html[data-theme='midnight'] {
+    --background: 230 35% 7%;
+    --foreground: 220 30% 94%;
+
+    --card: 230 30% 10%;
+    --card-foreground: 220 30% 94%;
+
+    --popover: 230 30% 10%;
+    --popover-foreground: 220 30% 94%;
+
+    --primary: 221 70% 58%;
+    --primary-foreground: 220 40% 98%;
+
+    --secondary: 230 25% 15%;
+    --secondary-foreground: 220 30% 94%;
+
+    --muted: 230 22% 15%;
+    --muted-foreground: 220 15% 65%;
+
+    --accent: 199 75% 55%;
+    --accent-foreground: 220 40% 10%;
+
+    --destructive: 0 65% 55%;
+    --destructive-foreground: 0 0% 98%;
+
+    --border: 230 22% 18%;
+    --input: 230 22% 18%;
+    --ring: 221 70% 58%;
+  }
+
+  /* Espresso - warm coffee-brown dark theme, amber-gold primary */
+  html[data-theme='espresso'] {
+    --background: 24 20% 8%;
+    --foreground: 30 25% 92%;
+
+    --card: 24 18% 11%;
+    --card-foreground: 30 25% 92%;
+
+    --popover: 24 18% 11%;
+    --popover-foreground: 30 25% 92%;
+
+    --primary: 30 70% 48%;
+    --primary-foreground: 30 40% 98%;
+
+    --secondary: 24 15% 16%;
+    --secondary-foreground: 30 25% 92%;
+
+    --muted: 24 15% 16%;
+    --muted-foreground: 28 12% 62%;
+
+    --accent: 16 65% 52%;
+    --accent-foreground: 30 40% 98%;
+
+    --destructive: 0 62% 50%;
+    --destructive-foreground: 0 0% 98%;
+
+    --border: 24 15% 18%;
+    --input: 24 15% 18%;
+    --ring: 30 70% 48%;
   }
 }
 

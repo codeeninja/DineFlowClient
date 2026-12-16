@@ -1,6 +1,19 @@
 <!doctype html>
 <html lang="en">
   <head>
+    <script>
+      // Set the theme before anything renders, to avoid a flash of the
+      // wrong theme on load (the React ThemeProvider only syncs state after
+      // mount - this is what actually paints the first frame correctly).
+      (function () {
+        var root = document.documentElement
+        var theme = 'light'
+        try {
+          theme = localStorage.getItem('dineflow_theme') || 'light'
+        } catch (e) {}
+        root.dataset.theme = theme
+      })()
+    </script>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/vite.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
