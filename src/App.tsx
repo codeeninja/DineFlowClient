@@ -29,6 +29,8 @@ import ErrorMonitorPage from '@/pages/dashboard/ErrorMonitorPage'
 import LinkManagerPage from '@/pages/dashboard/LinkManagerPage'
 
 import PlatformDashboard from '@/pages/platform/PlatformDashboard'
+import OrganizationsPage from '@/pages/platform/OrganizationsPage'
+import OrganizationDetailPage from '@/pages/platform/OrganizationDetailPage'
 
 function App() {
   return (
@@ -77,6 +79,8 @@ function App() {
         <Route element={<SuperAdminRoute />}>
           <Route path="/platform" element={<PlatformLayout />}>
             <Route index element={<PlatformDashboard />} />
+            <Route path="organizations" element={<OrganizationsPage />} />
+            <Route path="organizations/:id" element={<OrganizationDetailPage />} />
           </Route>
         </Route>
 

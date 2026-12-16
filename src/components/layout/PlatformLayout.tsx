@@ -1,9 +1,15 @@
-import { Outlet, useNavigate } from 'react-router-dom'
-import { LogOut, ShieldCheck } from 'lucide-react'
+import { NavLink, Outlet, useNavigate } from 'react-router-dom'
+import { Building, LogOut, ShieldCheck, Store } from 'lucide-react'
+import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { useAuthStore } from '@/store/authStore'
 import { authApi } from '@/lib/api'
+
+const PLATFORM_NAV = [
+  { to: '/platform', label: 'Restaurants', icon: Store, end: true },
+  { to: '/platform/organizations', label: 'Organizations', icon: Building, end: false },
+] as const
 
 function initials(name: string) {
   return name
@@ -61,6 +67,26 @@ export function PlatformLayout() {
           </Button>
         </div>
       </header>
+
+      <nav className="flex gap-1 border-b border-border bg-card px-4 lg:px-8">
+        {PLATFORM_NAV.map(({ to, label, icon: Icon, end }) => (
+          <NavLink
+            key={to}
+            to={to}
+            end={end}
+            className={({ isActive }) =>
+              cn(
+                'flex items-center gap-2 border-b-2 px-3 py-3 text-sm font-medium transition-colors',
+                isActive
+                  ? 'border-primary text-foreground'
+                  : 'border-transparent text-muted-foreground hover:text-foreground',
+              )
+            }
+          >
+            <Icon className="h-4 w-4" /> {label}
+          </NavLink>
+        ))}
+      </nav>
 
       <main className="flex-1 p-4 lg:p-8">
         <Outlet />

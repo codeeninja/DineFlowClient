@@ -6,6 +6,7 @@ import { Check, Copy, Loader2, Plus, Shuffle } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { Select } from '@/components/ui/select'
 import {
   Dialog,
   DialogContent,
@@ -17,7 +18,7 @@ import {
 } from '@/components/ui/dialog'
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage, FormDescription } from '@/components/ui/form'
 import { createRestaurantSchema, type CreateRestaurantFormValues } from '@/validation/platformSchemas'
-import { useCreateRestaurant } from '@/hooks/usePlatform'
+import { useCreateRestaurant, usePlatformOrganizations } from '@/hooks/usePlatform'
 import { toast } from '@/lib/toast'
 
 /** Generates a strong random password client-side purely as a convenience -
@@ -46,14 +47,15 @@ export function CreateRestaurantDialog() {
   const [created, setCreated] = useState<{ restaurantName: string; email: string; password: string } | null>(null)
   const [copied, setCopied] = useState(false)
   const createRestaurant = useCreateRestaurant()
+  const { data: organizations } = usePlatformOrganizations()
 
   const form = useForm<CreateRestaurantFormValues>({
     resolver: zodResolver(createRestaurantSchema),
-    defaultValues: { restaurantName: '', ownerName: '', email: '', password: '' },
+    defaultValues: { restaurantName: '', ownerName: '', email: '', password: '', organizationId: '' },
   })
 
   function resetAll() {
-    form.reset({ restaurantName: '', ownerName: '', email: '', password: '' })
+    form.reset({ restaurantName: '', ownerName: '', email: '', password: '', organizationId: '' })
     setServerError(null)
     setCreated(null)
     setCopied(false)
@@ -67,7 +69,13 @@ export function CreateRestaurantDialog() {
   async function onSubmit(values: CreateRestaurantFormValues) {
     setServerError(null)
     try {
-      await createRestaurant.mutateAsync(values)
+      await createRestaurant.mutateAsync({
+        ...values,
+        // Blank means "create a new single-restaurant organization
+        // automatically" - never send an empty string, the server schema
+        // validates `organizationId` as a uuid when present at all.
+        organizationId: values.organizationId ? values.organizationId : undefined,
+      })
       setCreated({ restaurantName: values.restaurantName, email: values.email, password: values.password })
       toast.success('Restaurant created')
     } catch (err) {
@@ -174,6 +182,31 @@ export function CreateRestaurantDialog() {
                       <FormDescription>
                         At least 8 characters, with upper, lower case and a number. Share this with the owner
                         yourself - it is not emailed automatically.
+                      </FormDescription>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name="organizationId"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Organization</FormLabel>
+                      <FormControl>
+                        <Select {...field}>
+                          <option value="">Create a new organization automatically</option>
+                          {organizations?.map((org) => (
+                            <option key={org.id} value={org.id}>
+                              {org.name} ({org.code})
+                            </option>
+                          ))}
+                        </Select>
+                      </FormControl>
+                      <FormDescription>
+                        Leave this blank to give the restaurant its own brand-new organization - the same behavior as
+                        before organizations existed. Pick an existing one to add this restaurant as another location
+                        under the same company/brand.
                       </FormDescription>
                       <FormMessage />
                     </FormItem>
