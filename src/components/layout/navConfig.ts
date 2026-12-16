@@ -15,6 +15,7 @@ import {
   Settings,
   AlertTriangle,
   Link2,
+  ShieldCheck,
 } from 'lucide-react'
 
 export interface NavItem {
@@ -42,6 +43,10 @@ export const navItems: NavItem[] = [
   // server/src/seeders/20260101000001-seed-roles-and-permissions.js.
   { label: 'Reports', to: '/dashboard/reports', icon: BarChart3, roles: ['owner', 'manager'] },
   { label: 'Staff', to: '/dashboard/staff', icon: UserCog, roles: ['owner', 'manager'] },
+  // staff.manage is owner-only per the current seed grants - same gate as
+  // the Staff page's add/edit-role controls (useCanManageStaff) - see
+  // server/src/routes/restaurantRoutes.ts's custom-roles routes.
+  { label: 'Roles', to: '/dashboard/roles', icon: ShieldCheck, roles: ['owner'] },
   // staff.view is seeded to owner/manager only (same grant the roster read
   // and self clock-in/out are gated behind server-side) - see
   // server/src/routes/attendanceRoutes.ts.

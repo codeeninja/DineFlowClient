@@ -17,8 +17,9 @@ import {
   DialogTrigger,
 } from '@/components/ui/dialog'
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage, FormDescription } from '@/components/ui/form'
-import { createStaffSchema, STAFF_ROLE_OPTIONS, type CreateStaffFormValues } from '@/validation/staffSchemas'
+import { createStaffSchema, roleDisplayLabel, type CreateStaffFormValues } from '@/validation/staffSchemas'
 import { useAddStaffMember } from '@/hooks/useStaff'
+import { useAssignableRoles } from '@/hooks/useCustomRoles'
 import { toast } from '@/lib/toast'
 
 /** Generates a strong random password client-side purely as a convenience -
@@ -46,6 +47,10 @@ export function AddStaffDialog({ restaurantId }: { restaurantId: string }) {
   const [open, setOpen] = useState(false)
   const [serverError, setServerError] = useState<string | null>(null)
   const addStaff = useAddStaffMember(restaurantId)
+  // Includes this restaurant's own custom roles alongside the built-in
+  // system roles (manager/cashier/kitchen_staff/waiter) - see
+  // server/src/services/customRoleService.ts's listAssignableRoles.
+  const { data: assignableRoles } = useAssignableRoles(restaurantId)
 
   const form = useForm<CreateStaffFormValues>({
     resolver: zodResolver(createStaffSchema),
@@ -128,9 +133,10 @@ export function AddStaffDialog({ restaurantId }: { restaurantId: string }) {
                   <FormLabel>Role</FormLabel>
                   <FormControl>
                     <Select {...field}>
-                      {STAFF_ROLE_OPTIONS.map((opt) => (
-                        <option key={opt.value} value={opt.value}>
-                          {opt.label}
+                      {assignableRoles?.map((role) => (
+                        <option key={role.id} value={role.name}>
+                          {roleDisplayLabel(role.name)}
+                          {!role.isSystemRole ? ' (custom)' : ''}
                         </option>
                       ))}
                     </Select>
